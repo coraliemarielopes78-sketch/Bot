@@ -1,0 +1,1826 @@
+
+import asyncio
+import json
+import os
+import random
+import re
+import time
+
+from highrise import BaseBot
+from highrise.models import User, Position
+
+
+# =====================================================
+# CONFIGURATION
+# =====================================================
+
+ROOM_ID = "6b09dd478b3a7160c1dc72e6"
+
+MOD_USERS = [
+    "fantaisiebelle",
+    "kezora_",
+    "xNoriiX",  # Remplace par le deuxième admin
+]
+
+VIP_USERS = [
+    "fantaisiebelle",
+    "kezora_",
+    "xNoriiX",
+]
+
+VIP_PRICE = 2500
+VIP_DURATION = 30 * 24 * 60 * 60
+DEFAULT_BAN_DURATION = 24 * 60 * 60
+
+PUNCH_EMOTE = "emote-judochop"
+FALL_EMOTE = "emote-fail1"
+PUNCH_DELAY = 0.8
+
+EMOTES_FILE = "emotes.json"
+VIP_FILE = "vip-data.json"
+USER_IDS_FILE = "user-ids.json"
+
+ROOM_INFO_MIN_DELAY = 300
+ROOM_INFO_MAX_DELAY = 600
+
+ROOM_INFO_MESSAGES = [
+    "🖤 Bienvenue chez Nemesis ! Une salle chill et conviviale.",
+    "✨ Chez Nemesis : respect, bonne ambiance et zéro drama !",
+    "💃 Profitez de la piste de danse et amusez-vous !",
+    "🌙 Restez chill et passez un agréable moment chez Nemesis.",
+    "🎶 Dansez, discutez et profitez de l'ambiance Nemesis !",
+]
+
+# =====================================================
+# BOT NEMESIS
+# =====================================================
+
+
+class Bot(BaseBot):
+
+    def __init__(self):
+        super().__init__()
+
+        self.emotes = []
+        self.dance_tasks = {}
+        self.dance_floor_enabled = True
+        self.dance_floor_users = set()
+        self.dance_floor_sequence = []
+        self.dance_floor_index = 0
+        self.dance_floor_task = None
+        self.dance_floor_step_started = 0.0
+        self.dance_floor_step_duration = 0.0
+        self.frozen_users = {}
+        self.vip_data = {}
+        self.user_ids = {}
+        self.room_info_task = None
+
+        self.load_emotes()
+        self.load_vip()
+        self.load_user_ids()
+
+    # =================================================
+    # ANNONCES AUTOMATIQUES DANS LE CHAT PUBLIC
+    # =================================================
+
+    async def room_info_loop(self):
+        previous_message = None
+
+        while True:
+            try:
+                await asyncio.sleep(
+                    random.randint(
+                        ROOM_INFO_MIN_DELAY,
+                        ROOM_INFO_MAX_DELAY
+                    )
+                )
+
+                available = [
+                    msg for msg in ROOM_INFO_MESSAGES
+                    if msg != previous_message
+                ]
+
+                message = random.choice(
+                    available or ROOM_INFO_MESSAGES
+                )
+
+                await self.highrise.chat(message)
+                previous_message = message
+
+                print(f"Annonce envoyée : {message}")
+
+            except asyncio.CancelledError:
+                break
+
+            except Exception as error:
+                print(f"Erreur annonce automatique : {error}")
+                await asyncio.sleep(10)
+
+    # =================================================
+    # POSITION DU BOT AU DÉMARRAGE
+    # =================================================
+
+    async def on_start(self, session_metadata):
+        self.bot_id = session_metadata.user_id
+
+        target_position = Position(
+            x=19.999799728394,
+            y=0.25,
+            z=9.0099983215332,
+            facing="FrontRight"
+        )
+
+        for attempt in range(1, 4):
+            try:
+                await asyncio.sleep(
+                    1.5 if attempt == 1 else 1.0
+                )
+
+                result = await self.highrise.teleport(
+                    self.bot_id,
+                    target_position
+                )
+
+                print(
+                    f"Téléportation tentative {attempt}/3 : {result}"
+                )
+
+                await asyncio.sleep(0.75)
+
+                room_users = await self.highrise.get_room_users()
+                bot_position = None
+
+                for room_user, position in room_users.content:
+                    if room_user.id == self.bot_id:
+                        bot_position = position
+                        break
+
+                if bot_position is not None:
+                    print(f"Position du bot : {bot_position}")
+
+                    if (
+                        isinstance(bot_position, Position)
+                        and abs(bot_position.x - target_position.x) < 0.05
+                        and abs(bot_position.y - target_position.y) < 0.05
+                        and abs(bot_position.z - target_position.z) < 0.05
+                    ):
+                        print("Nemesis est bien positionné.")
+                        break
+
+            except Exception as error:
+                print(
+                    f"Erreur placement tentative {attempt}/3 : {error}"
+                )
+
+        # Démarrer une seule boucle d'annonces automatiques.
+        if (
+            self.room_info_task is None
+            or self.room_info_task.done()
+        ):
+            self.room_info_task = asyncio.create_task(
+                self.room_info_loop()
+            )
+
+        print(
+            "Annonces automatiques Nemesis activées "
+            "(intervalle aléatoire de 5 à 10 minutes)."
+        )
+
+    # =================================================
+    # CHARGEMENT DES DONNÉES
+    # =================================================
+
+
+    def load_emotes(self):
+        try:
+            with open(EMOTES_FILE, "r", encoding="utf-8") as file:
+                self.emotes = json.load(file)
+
+            print(f"{len(self.emotes)} emotes chargées.")
+
+        except Exception as error:
+            print(f"Erreur chargement emotes : {error}")
+            self.emotes = []
+
+    def load_vip(self):
+        try:
+            if os.path.exists(VIP_FILE):
+                with open(VIP_FILE, "r", encoding="utf-8") as file:
+                    self.vip_data = json.load(file)
+
+        except Exception as error:
+            print(f"Erreur chargement VIP : {error}")
+            self.vip_data = {}
+
+    def save_vip(self):
+        try:
+            with open(VIP_FILE, "w", encoding="utf-8") as file:
+                json.dump(
+                    self.vip_data,
+                    file,
+                    indent=4,
+                    ensure_ascii=False
+                )
+
+        except Exception as error:
+            print(f"Erreur sauvegarde VIP : {error}")
+
+    def load_user_ids(self):
+        try:
+            if os.path.exists(USER_IDS_FILE):
+                with open(USER_IDS_FILE, "r", encoding="utf-8") as file:
+                    self.user_ids = json.load(file)
+
+        except Exception as error:
+            print(f"Erreur chargement identifiants : {error}")
+            self.user_ids = {}
+
+    def save_user_ids(self):
+        try:
+            with open(USER_IDS_FILE, "w", encoding="utf-8") as file:
+                json.dump(
+                    self.user_ids,
+                    file,
+                    indent=4,
+                    ensure_ascii=False
+                )
+
+        except Exception as error:
+            print(f"Erreur sauvegarde identifiants : {error}")
+
+    def remember_user(self, user):
+        try:
+            username = user.username.strip().lower()
+            self.user_ids[username] = user.id
+            self.save_user_ids()
+
+        except Exception as error:
+            print(f"Erreur mémorisation joueur : {error}")
+
+    # =================================================
+    # OUTILS
+    # =================================================
+
+    def is_admin(self, username):
+        return username.lower() in [
+            name.lower() for name in MOD_USERS
+        ]
+
+    def is_vip(self, username):
+        username = username.lower()
+
+        if username in [name.lower() for name in VIP_USERS]:
+            return True
+
+        expiration = self.vip_data.get(username)
+
+        return bool(expiration and expiration > time.time())
+
+    def parse_ban_duration(self, value):
+
+        if not value:
+            return DEFAULT_BAN_DURATION
+
+        match = re.fullmatch(
+            r"(\d+)\s*(m|min|h|heure|heures|d|j|jour|jours)",
+            value.lower().strip()
+        )
+
+        if not match:
+            return None
+
+        amount = int(match.group(1))
+        unit = match.group(2)
+
+        if amount <= 0:
+            return None
+
+        if unit in ["m", "min"]:
+            return amount * 60
+
+        if unit in ["h", "heure", "heures"]:
+            return amount * 3600
+
+        if unit in ["d", "j", "jour", "jours"]:
+            return amount * 86400
+
+        return None
+
+    def format_ban_duration(self, duration):
+
+        if duration % 86400 == 0:
+            return f"{duration // 86400} jour(s)"
+
+        if duration % 3600 == 0:
+            return f"{duration // 3600} heure(s)"
+
+        return f"{duration // 60} minute(s)"
+
+    async def find_user_data(self, username):
+
+        username = username.replace("@", "").strip().lower()
+
+        try:
+            response = await self.highrise.get_room_users()
+            users = response.content
+
+            for entry in users:
+
+                if isinstance(entry, tuple):
+                    room_user = entry[0]
+                    position = entry[1] if len(entry) > 1 else None
+
+                else:
+                    room_user = getattr(entry, "user", entry)
+                    position = getattr(entry, "position", None)
+
+                if not hasattr(room_user, "username"):
+                    continue
+
+                if room_user.username.strip().lower() == username:
+                    self.remember_user(room_user)
+                    return room_user, position
+
+        except Exception as error:
+            print(f"Erreur recherche joueur : {error}")
+
+        return None, None
+
+    async def find_user(self, username):
+        target, position = await self.find_user_data(username)
+        return target
+
+    # =================================================
+    # TÉLÉPORTATIONS
+    # =================================================
+
+    TELEPORTS = {
+        "vip": Position(
+            x=17.0, y=20.0, z=17.0,
+            facing="FrontRight"
+        ),
+
+        "f1": Position(
+            x=16.0, y=8.0, z=16.0,
+            facing="FrontRight"
+        ),
+
+        "bar": Position(
+            x=11.0, y=0.0, z=18.0,
+            facing="FrontRight"
+        ),
+
+        "piste": Position(
+            x=9.0, y=0.0, z=10.0,
+            facing="FrontRight"
+        ),
+
+        "porte": Position(
+            x=20.0, y=0.0, z=8.0,
+            facing="FrontRight"
+        ),
+    }
+
+    
+    async def teleport_user(self, user, destination):
+        # Bloquer les non-VIP de la zone VIP
+        if destination.lower() == "vip" and not self.is_vip(user.username):
+            await self.highrise.send_whisper(
+                user.id,
+                "🔒 Accès VIP réservé aux membres VIP ! 🖤\n"
+                "Le VIP coûte 2500 Gold pour 30 jours.\n"
+                "Envoie un tip de 2500 Gold a pour obtenir ton VIP."
+            )
+            return
+
+        try:
+            await self.highrise.teleport(
+                user.id,
+                self.TELEPORTS[destination]
+            )
+
+        except Exception as error:
+            print(f"Erreur téléportation : {error}")
+            await self.highrise.send_whisper(
+                user.id,
+                "Impossible de te téléporter."
+            )
+
+
+    async def freeze_user(self, admin, target):
+
+        if target.id in self.frozen_users:
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} est déjà freeze."
+            )
+            return
+
+        found_user, position = await self.find_user_data(
+            target.username
+        )
+
+        if position is None:
+            await self.highrise.send_whisper(
+                admin.id,
+                "Impossible de récupérer la position du joueur."
+            )
+            return
+
+        self.frozen_users[target.id] = position
+
+        await self.highrise.send_whisper(
+            admin.id,
+            f"{target.username} est maintenant freeze !"
+        )
+
+        await self.highrise.send_whisper(
+            target.id,
+            "Tu as été freeze par un admin."
+        )
+
+    async def unfreeze_user(self, admin, target):
+
+        if target.id not in self.frozen_users:
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} n'est pas freeze."
+            )
+            return
+
+        self.frozen_users.pop(target.id, None)
+
+        await self.highrise.send_whisper(
+            admin.id,
+            f"{target.username} est maintenant libre."
+        )
+
+        await self.highrise.send_whisper(
+            target.id,
+            "Tu as été unfreeze. Tu peux bouger !"
+        )
+
+    # =================================================
+    # PISTE DE DANSE AUTOMATIQUE
+    # =================================================
+
+    DANCE_FLOOR_POINTS = [
+        (12.5, 14.508944511414),
+        (6.0100002288818, 14.5),
+        (5.500141620636, 5.5099987983704),
+        (12.489999771118, 5.5)
+    ]
+
+    def is_on_dance_floor(self, position):
+
+        if not hasattr(position, "x") or not hasattr(position, "z"):
+            return False
+
+        x = position.x
+        z = position.z
+        points = self.DANCE_FLOOR_POINTS
+        inside = False
+        j = len(points) - 1
+
+        for i in range(len(points)):
+            xi, zi = points[i]
+            xj, zj = points[j]
+
+            if (zi > z) != (zj > z):
+                intersection = (xj - xi) * (z - zi) / (zj - zi) + xi
+                if x < intersection:
+                    inside = not inside
+
+            j = i
+
+        return inside
+
+    def get_animated_dances(self):
+        """Retourne uniquement les emotes correspondant à de vraies danses animées."""
+        dances = []
+
+        for emote in self.emotes:
+            emote_id = str(emote.get("id", "")).lower()
+            duration = float(emote.get("duration", 0) or 0)
+
+            # Les danses du fichier ont des identifiants dance-*.
+            # Certaines danses sont classées sous idle-dance-*.
+            is_dance = (
+                emote_id.startswith("dance-")
+                or emote_id.startswith("idle-dance-")
+            )
+
+            if is_dance and duration >= 3:
+                dances.append(emote)
+
+        return dances
+
+    async def dance_floor_loop(self):
+        """Joue une séquence commune de 5 danses animées pour tous les membres."""
+        current_task = asyncio.current_task()
+        try:
+            while self.dance_floor_enabled and self.dance_floor_users:
+                if not self.dance_floor_sequence:
+                    break
+
+                emote = self.dance_floor_sequence[self.dance_floor_index]
+                self.dance_floor_step_started = time.monotonic()
+                self.dance_floor_step_duration = max(
+                    0.1, float(emote.get("duration", 3))
+                )
+
+                # La même emote démarre pour tous les membres présents.
+                users = list(self.dance_floor_users)
+                await asyncio.gather(
+                    *[
+                        self.highrise.send_emote(emote["id"], dancer_id)
+                        for dancer_id in users
+                    ],
+                    return_exceptions=True
+                )
+
+                await asyncio.sleep(self.dance_floor_step_duration)
+                self.dance_floor_index = (
+                    self.dance_floor_index + 1
+                ) % len(self.dance_floor_sequence)
+
+        except asyncio.CancelledError:
+            pass
+        except Exception as error:
+            print(f"Erreur boucle piste de danse : {error}")
+        finally:
+            # Ne pas effacer une nouvelle boucle si celle-ci a déjà redémarré.
+            if self.dance_floor_task is current_task:
+                self.dance_floor_task = None
+
+    async def dance_floor_start(self, user_id):
+        dance_emotes = self.get_animated_dances()
+
+        if not dance_emotes:
+            print("Aucune danse animée valide dans emotes.json.")
+            return
+
+        if user_id in self.dance_floor_users:
+            return
+
+        self.dance_floor_users.add(user_id)
+
+        # Le premier membre déclenche une séquence de 5 danses animées
+        # choisies aléatoirement. Tous les membres suivent cette même séquence.
+        if self.dance_floor_task is None or self.dance_floor_task.done():
+            sequence_length = min(5, len(dance_emotes))
+            self.dance_floor_sequence = random.sample(
+                dance_emotes, sequence_length
+            )
+            self.dance_floor_index = 0
+            self.dance_floor_task = asyncio.create_task(
+                self.dance_floor_loop()
+            )
+        else:
+            # Le membre qui arrive rejoint l'emote actuellement jouée.
+            emote = self.dance_floor_sequence[self.dance_floor_index]
+            try:
+                await self.highrise.send_emote(emote["id"], user_id)
+            except Exception as error:
+                print(f"Erreur démarrage danse piste pour {user_id} : {error}")
+
+        print(f"{user_id} a rejoint la danse collective.")
+
+    async def dance_floor_stop(self, user_id):
+        self.dance_floor_users.discard(user_id)
+        await self.stop_emote(user_id)
+        print(f"Danse automatique arrêtée pour {user_id}.")
+
+        # Si la piste devient vide, on arrête et réinitialise la séquence.
+        if not self.dance_floor_users:
+            task = self.dance_floor_task
+            self.dance_floor_task = None
+            if task and not task.done():
+                task.cancel()
+            self.dance_floor_sequence = []
+            self.dance_floor_index = 0
+
+    # =================================================
+    # DÉPLACEMENT : GESTION DU FREEZE
+    # =================================================
+
+    async def on_user_move(self, user_id, position: Position):
+
+        if hasattr(user_id, "id"):
+            user_id = user_id.id
+
+        # ---------------------------------------------
+        # DÉTECTION DE LA PISTE DE DANSE
+        # ---------------------------------------------
+
+        if self.dance_floor_enabled:
+            on_floor = self.is_on_dance_floor(position)
+
+            if on_floor and user_id not in self.dance_floor_users:
+                await self.dance_floor_start(user_id)
+
+            elif not on_floor and user_id in self.dance_floor_users:
+                await self.dance_floor_stop(user_id)
+
+        elif user_id in self.dance_floor_users:
+            await self.dance_floor_stop(user_id)
+
+        # ---------------------------------------------
+        # SYSTÈME DE FREEZE EXISTANT
+        # ---------------------------------------------
+
+        if user_id not in self.frozen_users:
+            return
+
+        frozen_position = self.frozen_users[user_id]
+
+        try:
+            same_position = (
+                abs(position.x - frozen_position.x) < 0.01
+                and abs(position.y - frozen_position.y) < 0.01
+                and abs(position.z - frozen_position.z) < 0.01
+            )
+
+            if same_position:
+                return
+
+            await self.highrise.teleport(
+                user_id,
+                frozen_position
+            )
+
+        except Exception as error:
+            print(f"Erreur freeze : {error}")
+
+    # =================================================
+    # BAN
+    # =================================================
+
+    async def ban_user(self, admin, target, duration):
+
+        if target.id == admin.id:
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas te bannir toi-même."
+            )
+            return
+
+        if self.is_admin(target.username):
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas bannir un autre admin."
+            )
+            return
+
+        try:
+            await self.highrise.moderate_room(
+                target.id,
+                "ban",
+                duration
+            )
+
+            await self.stop_emote(
+                target.id,
+                replace_animation=False
+            )
+
+            self.frozen_users.pop(target.id, None)
+
+            duration_text = self.format_ban_duration(duration)
+
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} a été banni pendant {duration_text}."
+            )
+
+            print(
+                f"{target.username} banni pendant {duration_text} "
+                f"par {admin.username}"
+            )
+
+        except Exception as error:
+            print(f"Erreur ban : {error}")
+
+            await self.highrise.send_whisper(
+                admin.id,
+                "Le bannissement a échoué. Vérifie les permissions du bot."
+            )
+
+    # =================================================
+    # UNBAN
+    # =================================================
+
+    async def unban_user(self, admin, username):
+
+        username = username.replace("@", "").strip().lower()
+
+        if username in [name.lower() for name in MOD_USERS]:
+            await self.highrise.send_whisper(
+                admin.id,
+                "Cette commande ne peut pas être utilisée sur un admin."
+            )
+            return
+
+        target_id = self.user_ids.get(username)
+
+        if not target_id:
+            await self.highrise.send_whisper(
+                admin.id,
+                f"Identifiant inconnu pour @{username}. "
+                "Le bot doit avoir rencontré ce joueur au moins une fois "
+                "pour enregistrer son identifiant."
+            )
+            return
+
+        try:
+            await self.highrise.moderate_room(
+                target_id,
+                "unban",
+                0
+            )
+
+            await self.highrise.send_whisper(
+                admin.id,
+                f"Le bannissement de @{username} a été retiré."
+            )
+
+            print(f"{username} débanni par {admin.username}")
+
+        except Exception as error:
+            print(f"Erreur unban : {error}")
+
+            await self.highrise.send_whisper(
+                admin.id,
+                "Le débannissement a échoué. "
+                "Vérifie les permissions du bot et l'identifiant du joueur."
+            )
+
+    # =================================================
+    # KICK
+    # =================================================
+
+    async def kick_user(self, admin, target):
+
+        if target.id == admin.id:
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas t'expulser toi-même."
+            )
+            return
+
+        if self.is_admin(target.username):
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas expulser un autre admin."
+            )
+            return
+
+        try:
+            await self.highrise.moderate_room(
+                target.id,
+                "kick",
+                0
+            )
+
+            await self.stop_emote(
+                target.id,
+                replace_animation=False
+            )
+
+            self.frozen_users.pop(target.id, None)
+
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} a été expulsé de la salle."
+            )
+
+            print(f"{target.username} expulsé par {admin.username}")
+
+        except Exception as error:
+            print(f"Erreur kick : {error}")
+
+            await self.highrise.send_whisper(
+                admin.id,
+                "L'expulsion a échoué. Vérifie les permissions du bot."
+            )
+
+    # =================================================
+    # MUTE
+    # =================================================
+
+    async def mute_user(self, admin, target):
+
+        if target.id == admin.id:
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas te mute toi-même."
+            )
+            return
+
+        if self.is_admin(target.username):
+            await self.highrise.send_whisper(
+                admin.id,
+                "Tu ne peux pas mute un autre admin."
+            )
+            return
+
+        try:
+            await self.highrise.moderate_room(
+                target.id,
+                "mute",
+                0
+            )
+
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} a été mute."
+            )
+
+        except Exception as error:
+            print(f"Erreur mute : {error}")
+
+            await self.highrise.send_whisper(
+                admin.id,
+                "Impossible de mute ce membre."
+            )
+
+    # =================================================
+    # UNMUTE
+    # =================================================
+
+    async def unmute_user(self, admin, target):
+
+        try:
+            await self.highrise.moderate_room(
+                target.id,
+                "unmute",
+                0
+            )
+
+            await self.highrise.send_whisper(
+                admin.id,
+                f"{target.username} a été unmute."
+            )
+
+        except Exception as error:
+            print(f"Erreur unmute : {error}")
+
+            await self.highrise.send_whisper(
+                admin.id,
+                "Impossible de unmute ce membre."
+            )
+
+    # =================================================
+    # SYSTÈME DE DANSE
+    # =================================================
+
+    async def dance_loop(self, user_id, emote):
+
+        try:
+            while True:
+
+                await self.highrise.send_emote(
+                    emote["id"],
+                    user_id
+                )
+
+                duration = float(emote.get("duration", 3))
+
+                await asyncio.sleep(duration)
+                await asyncio.sleep(0.1)
+
+        except asyncio.CancelledError:
+            pass
+
+        except Exception as error:
+            print(f"Erreur danse : {error}")
+
+        finally:
+            self.dance_tasks.pop(user_id, None)
+
+    async def play_emote(self, user_id, emote):
+
+        await self.stop_emote(
+            user_id,
+            replace_animation=False
+        )
+
+        task = asyncio.create_task(
+            self.dance_loop(user_id, emote)
+        )
+
+        self.dance_tasks[user_id] = task
+
+    async def stop_emote(
+        self,
+        user_id,
+        replace_animation=True
+    ):
+
+        task = self.dance_tasks.get(user_id)
+
+        if task:
+            task.cancel()
+
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+        if replace_animation:
+            try:
+                await self.highrise.send_emote(
+                    "emote-tired",
+                    user_id
+                )
+
+            except Exception as error:
+                print(f"Erreur arrêt emote : {error}")
+
+    # =================================================
+    # DANSE PAR NUMÉRO
+    # =================================================
+
+    async def dance_by_number(self, user, number):
+
+        try:
+            index = int(number) - 1
+
+            if index < 0 or index >= len(self.emotes):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Numéro d'emote invalide."
+                )
+                return True
+
+            emote = self.emotes[index]
+
+            await self.play_emote(user.id, emote)
+
+            await self.highrise.send_whisper(
+                user.id,
+                f"Danse lancée : {emote['name']}."
+            )
+
+            return True
+
+        except Exception as error:
+            print(f"Erreur danse numéro : {error}")
+            return False
+
+    # =================================================
+    # DANSE PAR NOM
+    # =================================================
+
+    async def dance_by_name(self, user, name):
+
+        search = name.strip().lower()
+
+        matching_emote = next(
+            (
+                emote for emote in self.emotes
+                if emote["name"].strip().lower() == search
+            ),
+            None
+        )
+
+        if not matching_emote:
+            return False
+
+        await self.play_emote(user.id, matching_emote)
+
+        await self.highrise.send_whisper(
+            user.id,
+            f"Danse lancée : {matching_emote['name']}."
+        )
+
+        return True
+
+    # =================================================
+    # AFFICHER LES EMOTES
+    # =================================================
+
+    async def show_emotes(self, user, page=1):
+
+        per_page = 5
+
+        total_pages = max(
+            1,
+            (len(self.emotes) + per_page - 1) // per_page
+        )
+
+        page = max(1, min(page, total_pages))
+
+        start = (page - 1) * per_page
+        end = start + per_page
+
+        selected = self.emotes[start:end]
+
+        message = f"EMOTES - PAGE {page}/{total_pages}\n"
+
+        for index, emote in enumerate(
+            selected,
+            start=start + 1
+        ):
+            message += f"{index}. {emote['name']}\n"
+
+        message += "\nUtilise !emotes 2 pour la page suivante."
+
+        await self.highrise.send_whisper(
+            user.id,
+            message
+        )
+
+    # =================================================
+    # PUNCH
+    # =================================================
+
+    async def punch_user(self, user, target):
+
+        try:
+            await self.stop_emote(
+                user.id,
+                replace_animation=False
+            )
+
+            await self.stop_emote(
+                target.id,
+                replace_animation=False
+            )
+
+            await self.highrise.send_emote(
+                PUNCH_EMOTE,
+                user.id
+            )
+
+            await asyncio.sleep(PUNCH_DELAY)
+
+            await self.highrise.send_emote(
+                FALL_EMOTE,
+                target.id
+            )
+
+            await self.highrise.send_whisper(
+                user.id,
+                f"Tu as poussé {target.username} !"
+            )
+
+        except Exception as error:
+            print(f"Erreur punch : {error}")
+
+            await self.highrise.send_whisper(
+                user.id,
+                "Impossible de réaliser le punch."
+            )
+
+    # =================================================
+    # VIP
+    # =================================================
+
+    async def add_vip(self, username):
+
+        username = username.lower()
+
+        self.vip_data[username] = time.time() + VIP_DURATION
+
+        self.save_vip()
+
+    async def on_tip(self, sender: User, receiver: User, tip):
+
+        try:
+            if tip.amount >= VIP_PRICE:
+
+                await self.add_vip(sender.username)
+
+                await self.highrise.chat(
+                    f"Félicitations @{sender.username} ! "
+                    f"Tu as obtenu le VIP Nemesis pour 30 jours ! 🖤"
+                )
+
+        except Exception as error:
+            print(f"Erreur VIP : {error}")
+
+    # =================================================
+    # ARRIVÉE DES JOUEURS
+    # =================================================
+
+    async def on_user_join(
+        self,
+        user: User,
+        position: Position
+    ):
+
+        try:
+            self.remember_user(user)
+
+            await self.highrise.chat(
+                f"Bienvenue @{user.username} chez Nemesis ! 🖤"
+            )
+
+        except Exception as error:
+            print(f"Erreur bienvenue : {error}")
+
+    # =================================================
+    # COMMANDES CHAT
+    # =================================================
+
+    async def on_chat(self, user: User, message: str):
+
+        self.remember_user(user)
+
+        command = message.strip()
+        lower_command = command.lower()
+
+        # ---------------------------------------------
+        # ACTIVATION / DÉSACTIVATION PISTE DE DANSE
+        # ---------------------------------------------
+
+        if lower_command in ["!piste on", "!piste off"]:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            if lower_command == "!piste on":
+                self.dance_floor_enabled = True
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    "La piste de danse est activée !"
+                )
+
+            else:
+                self.dance_floor_enabled = False
+
+                for dancer_id in list(self.dance_floor_users):
+                    await self.dance_floor_stop(dancer_id)
+
+                if self.dance_floor_task and not self.dance_floor_task.done():
+                    self.dance_floor_task.cancel()
+                self.dance_floor_task = None
+                self.dance_floor_sequence = []
+                self.dance_floor_index = 0
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    "La piste de danse est désactivée."
+                )
+
+            return
+
+        # ---------------------------------------------
+        # POSITION
+        # ---------------------------------------------
+
+        if lower_command == "!position":
+
+            target, position = await self.find_user_data(user.username)
+
+            if position:
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Tes coordonnées : X={position.x}, "
+                    f"Y={position.y}, Z={position.z}, "
+                    f"Facing={position.facing}"
+                )
+            else:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Impossible de récupérer ta position."
+                )
+
+            return
+
+        # ---------------------------------------------
+        # ARRÊTER SA DANSE
+        # ---------------------------------------------
+
+        if lower_command in ["arrêt", "arret", "stop", "!stop"]:
+
+            await self.stop_emote(user.id)
+
+            await self.highrise.send_whisper(
+                user.id,
+                "Ta danse a été arrêtée."
+            )
+
+            return
+
+        # ---------------------------------------------
+        # ARRÊTER LA DANSE D'UN AUTRE JOUEUR
+        # ---------------------------------------------
+
+        stop_match = re.match(
+            r"^(?:arrêt|arret|stop)\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if stop_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target_name = stop_match.group(1).strip()
+            target = await self.find_user(target_name)
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Joueur introuvable : {target_name}"
+                )
+                return
+
+            await self.stop_emote(target.id)
+
+            await self.highrise.send_whisper(
+                user.id,
+                f"Danse de {target.username} arrêtée."
+            )
+
+            return
+
+        # ---------------------------------------------
+        # KICK
+        # ---------------------------------------------
+
+        kick_match = re.match(
+            r"^!kick\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if kick_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                kick_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.kick_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # BAN
+        # ---------------------------------------------
+
+        ban_match = re.match(
+            r"^!ban\s+@(.+?)(?:\s+(\d+\s*(?:m|min|h|heure|heures|d|j|jour|jours)))?$",
+            command,
+            re.IGNORECASE
+        )
+
+        if ban_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target_name = ban_match.group(1).strip()
+            duration_input = ban_match.group(2)
+
+            duration = self.parse_ban_duration(duration_input)
+
+            if duration is None:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Durée invalide. Exemples : 30m, 2h, 1d, 7d."
+                )
+                return
+
+            target = await self.find_user(target_name)
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.ban_user(user, target, duration)
+            return
+
+        # ---------------------------------------------
+        # UNBAN
+        # ---------------------------------------------
+
+        unban_match = re.match(
+            r"^!unban\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if unban_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            await self.unban_user(
+                user,
+                unban_match.group(1).strip()
+            )
+            return
+
+        # ---------------------------------------------
+        # MUTE (ADMIN)
+        # ---------------------------------------------
+
+        mute_match = re.match(
+            r"^!mute\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if mute_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                mute_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.mute_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # UNMUTE (ADMIN)
+        # ---------------------------------------------
+
+        unmute_match = re.match(
+            r"^!unmute\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if unmute_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                unmute_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.unmute_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # FREEZE
+        # ---------------------------------------------
+
+        freeze_match = re.match(
+            r"^!freeze\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if freeze_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                freeze_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.freeze_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # UNFREEZE
+        # ---------------------------------------------
+
+        unfreeze_match = re.match(
+            r"^!unfreeze\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if unfreeze_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                unfreeze_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.unfreeze_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # PUNCH
+        # ---------------------------------------------
+
+        punch_match = re.match(
+            r"^!punch\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if punch_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target = await self.find_user(
+                punch_match.group(1).strip()
+            )
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            await self.punch_user(user, target)
+            return
+
+        # ---------------------------------------------
+        # TÉLÉPORTER UN MEMBRE (ADMIN)
+        # ---------------------------------------------
+
+        
+        tp_match = re.match(
+            r"^(vip|f1|bar|piste|dance|porte|door)\s+@(.+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if tp_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            destination = tp_match.group(1).lower()
+
+            if destination == "dance":
+                destination = "piste"
+            elif destination == "door":
+                destination = "porte"
+
+            target_name = tp_match.group(2).strip()
+            target = await self.find_user(target_name)
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Joueur introuvable : {target_name}"
+                )
+                return
+
+            # Bloquer la téléportation VIP pour les non-VIP
+            if (
+                destination == "vip"
+                and not self.is_vip(target.username)
+            ):
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"🔒 {target.username} n'a pas le VIP. "
+                    "Téléportation refusée."
+                )
+                return
+
+            try:
+                await self.highrise.teleport(
+                    target.id,
+                    self.TELEPORTS[destination]
+                )
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"{target.username} a été téléporté vers "
+                    f"{destination.upper()}."
+                )
+
+                await self.highrise.send_whisper(
+                    target.id,
+                    f"Un admin t'a téléporté vers "
+                    f"{destination.upper()}."
+                )
+
+            except Exception as error:
+                print(f"Erreur téléportation : {error}")
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Impossible de téléporter ce membre."
+                )
+
+            return
+
+        # ---------------------------------------------
+        # DANSE SUR UN AUTRE JOUEUR (ADMIN)
+        # Exemple : 12 @pseudo
+        # ---------------------------------------------
+
+        admin_dance_match = re.match(
+            r"^(\d+)\s+@(.+)$",
+            command
+        )
+
+        if admin_dance_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            number = admin_dance_match.group(1)
+            target_name = admin_dance_match.group(2).strip()
+
+            target = await self.find_user(target_name)
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Joueur introuvable."
+                )
+                return
+
+            try:
+                index = int(number) - 1
+
+                if index < 0 or index >= len(self.emotes):
+                    await self.highrise.send_whisper(
+                        user.id,
+                        "Numéro d'emote invalide."
+                    )
+                    return
+
+                await self.play_emote(
+                    target.id,
+                    self.emotes[index]
+                )
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Danse lancée sur {target.username}."
+                )
+
+            except Exception as error:
+                print(f"Erreur danse admin : {error}")
+
+            return
+
+        # ---------------------------------------------
+        # DANSE PAR NUMÉRO POUR TOUS
+        # ---------------------------------------------
+
+        if command.isdigit():
+            await self.dance_by_number(user, command)
+            return
+
+        # ---------------------------------------------
+        # LISTE DES EMOTES
+        # ---------------------------------------------
+
+        if lower_command == "!emotes":
+            await self.show_emotes(user, 1)
+            return
+
+        emotes_page_match = re.match(
+            r"^!emotes\s+(\d+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if emotes_page_match:
+            await self.show_emotes(
+                user,
+                int(emotes_page_match.group(1))
+            )
+            return
+
+        # ---------------------------------------------
+        # EMOTE PAR NUMÉRO
+        # ---------------------------------------------
+
+        emote_match = re.match(
+            r"^!emote\s+(\d+)$",
+            command,
+            re.IGNORECASE
+        )
+
+        if emote_match:
+            await self.dance_by_number(
+                user,
+                emote_match.group(1)
+            )
+            return
+
+        # ---------------------------------------------
+        # DANSE PAR NOM
+        # ---------------------------------------------
+
+        if await self.dance_by_name(user, command):
+            return
+
+        # ---------------------------------------------
+        # TÉLÉPORTATIONS PERSONNELLES
+        # ---------------------------------------------
+
+        teleport_aliases = {
+            "piste": "piste",
+            "dance": "piste",
+            "porte": "porte",
+            "door": "porte",
+            "vip": "vip",
+            "f1": "f1",
+            "bar": "bar",
+        }
+
+        if lower_command in teleport_aliases:
+
+            await self.teleport_user(
+                user,
+                teleport_aliases[lower_command]
+            )
+            return
+
+        # ---------------------------------------------
+        # VIP
+        # ---------------------------------------------
+
+        if lower_command == "!vip":
+
+            if self.is_vip(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Tu possèdes déjà le VIP Nemesis ! 🖤"
+                )
+
+            else:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Le VIP coûte 2500 Gold pour 30 jours. "
+                    "Envoie un tip de 2500 Gold au bot pour l'obtenir."
+                )
+
+            return
+
+        # ---------------------------------------------
+        # HELP
+        # ---------------------------------------------
+
+        if lower_command in ["!help", "!aide"]:
+
+            help_message = (
+                "🖤 NEMESIS - COMMANDES 🖤\n\n"
+
+                "DANSES :\n"
+                "1, 2, 3... : lancer une danse\n"
+                "Nom de l'emote : lancer une danse\n"
+                "!emotes : afficher les emotes\n"
+                "!emotes 2 : afficher une autre page\n"
+                "!emote 12 : lancer l'emote 12\n"
+                "arrêt : arrêter ta danse\n\n"
+
+                "TÉLÉPORTATIONS :\n"
+                "piste, porte, vip, f1, bar\n"
+                "!position : afficher tes coordonnées\n\n"
+
+                "VIP :\n"
+                "!vip : informations VIP\n\n"
+
+                "ADMIN :\n"
+                "!kick @pseudo : expulser un membre\n"
+                "!ban @pseudo : bannir 24 heures\n"
+                "!ban @pseudo 2h : bannir 2 heures\n"
+                "!ban @pseudo 7d : bannir 7 jours\n"
+                "!unban @pseudo : débannir un membre\n"
+                "!mute @pseudo : mute un membre\n"
+                "!unmute @pseudo : retirer le mute\n"
+                "!freeze @pseudo : immobiliser un membre\n"
+                "!unfreeze @pseudo : libérer un membre\n"
+                "!punch @pseudo : faire un punch\n"
+                "vip @pseudo : téléporter un membre au VIP\n"
+                "f1 @pseudo : téléporter un membre à la F1\n"
+                "bar @pseudo : téléporter un membre au bar\n"
+                "piste @pseudo : téléporter un membre sur la piste\n"
+                "porte @pseudo : téléporter un membre à l'entrée\n"
+                "arrêt @pseudo : arrêter sa danse\n"
+                "12 @pseudo : lancer une danse sur un membre\n\n"
+
+                "!infos : informations Nemesis\n"
+                "!event : informations événement"
+            )
+
+            await self.highrise.send_whisper(
+                user.id,
+                help_message
+            )
+
+            return
+
+        # ---------------------------------------------
+        # INFOS
+        # ---------------------------------------------
+
+        if lower_command == "!infos":
+
+            await self.highrise.send_whisper(
+                user.id,
+                "Bienvenue chez Nemesis ! 🖤\n"
+                "Un salle chill et convivial.\n"
+                "Respect, bonne ambiance et zéro drama."
+            )
+
+            return
+
+        # ---------------------------------------------
+        # EVENT
+        # ---------------------------------------------
+
+        if lower_command == "!event":
+
+            await self.highrise.send_whisper(
+                user.id,
+                "Consulte les annonces de Nemesis "
+                "pour les informations de l'événement."
+            )
+
+            return
