@@ -389,7 +389,7 @@ class Bot(BaseBot):
                 user.id,
                 "🔒 Accès VIP réservé aux membres VIP ! 🖤\n"
                 "Le VIP coûte 2500 Gold pour 30 jours.\n"
-                "Envoie un tip de 2500 Gold a pour obtenir ton VIP."
+                "Envoie un tip de 2500 Gold a fantaisiebelle pour obtenir ton VIP."
             )
             return
 
