@@ -1550,18 +1550,6 @@ class Bot(BaseBot):
                 )
                 return
 
-            # Bloquer la téléportation VIP pour les non-VIP
-            if (
-                destination == "vip"
-                and not self.is_vip(target.username)
-            ):
-                await self.highrise.send_whisper(
-                    user.id,
-                    f"🔒 {target.username} n'a pas le VIP. "
-                    "Téléportation refusée."
-                )
-                return
-
             try:
                 await self.highrise.teleport(
                     target.id,
