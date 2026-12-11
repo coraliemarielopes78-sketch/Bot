@@ -19,13 +19,19 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 MOD_USERS = [
     "fantaisiebelle",
     "kezora_",
-    "empereur_", # Remplace par le deuxième admin
+    "empereur_",
+    "xNoriiX", 
+    "__Keus_",
+    "legendarys",# Remplace par le deuxième admin
 ]
 
 VIP_USERS = [
     "fantaisiebelle",
     "kezora_",
     "empereur_",
+    "xNoriiX", 
+    "__Keus_",
+    "legendarys",
 ]
 
 VIP_PRICE = 2500
