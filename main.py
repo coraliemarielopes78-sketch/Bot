@@ -22,7 +22,7 @@ MOD_USERS = [
     "empereur_",
     "xNoriiX", 
     "__Keus_",
-    "legendarys",# Remplace par le deuxième admin
+    "legendarys",
 ]
 
 VIP_USERS = [
