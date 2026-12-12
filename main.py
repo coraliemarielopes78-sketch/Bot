@@ -22,7 +22,7 @@ MOD_USERS = [
     "empereur_",
     "xNoriiX", 
     "__Keus_",
-    "legendarys",
+    "Iegendarys",
 ]
 
 VIP_USERS = [
@@ -31,7 +31,7 @@ VIP_USERS = [
     "empereur_",
     "xNoriiX", 
     "__Keus_",
-    "legendarys",
+    "Iegendarys",
 ]
 
 VIP_PRICE = 2500
