@@ -19,8 +19,7 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 MOD_USERS = [
     "fantaisiebelle",
     "kezora_",
-    "empereur_",
-    "xNoriiX", 
+    "empereur_", 
     "__Keus_",
     "Iegendarys",
 ]
@@ -29,7 +28,6 @@ VIP_USERS = [
     "fantaisiebelle",
     "kezora_",
     "empereur_",
-    "xNoriiX", 
     "__Keus_",
     "Iegendarys",
 ]
