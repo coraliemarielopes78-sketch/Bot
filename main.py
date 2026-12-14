@@ -23,6 +23,7 @@ MOD_USERS = [
     "Iegendarys",
     "lou.vrl",
     "Mlkidevil",
+    "lLeilow",
 ]
 
 VIP_USERS = [
@@ -32,6 +33,7 @@ VIP_USERS = [
     "Iegendarys",
     "lou.vrl",
     "Mlkidevil",
+    "lLeilow",
 ]
 
 VIP_PRICE = 2500
