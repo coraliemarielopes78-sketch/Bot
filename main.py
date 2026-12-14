@@ -20,7 +20,6 @@ MOD_USERS = [
     "fantaisiebelle",
     "kezora_",
     "empereur_", 
-    "__Keus_",
     "Iegendarys",
 ]
 
@@ -28,7 +27,6 @@ VIP_USERS = [
     "fantaisiebelle",
     "kezora_",
     "empereur_",
-    "__Keus_",
     "Iegendarys",
 ]
 
