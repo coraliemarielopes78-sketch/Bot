@@ -36,7 +36,7 @@ VIP_USERS = [
     "Jeremy_boro",
 ]
 
-VIP_PRICE = 2500
+VIP_PRICE = 1000
 VIP_DURATION = 30 * 24 * 60 * 60
 DEFAULT_BAN_DURATION = 24 * 60 * 60
 
@@ -396,8 +396,8 @@ class Bot(BaseBot):
             await self.highrise.send_whisper(
                 user.id,
                 "🔒 Accès VIP réservé aux membres VIP ! 🖤\n"
-                "Le VIP coûte 2500 Gold pour 30 jours.\n"
-                "Envoie un tip de 2500 Gold a fantaisiebelle pour obtenir ton VIP."
+                "Le VIP coûte 1000 Gold pour 30 jours.\n"
+                "Envoie un tip de 1000 Gold a fantaisiebelle pour obtenir ton VIP."
             )
             return
 
@@ -1005,41 +1005,6 @@ class Bot(BaseBot):
         return True
 
     # =================================================
-    # AFFICHER LES EMOTES
-    # =================================================
-
-    async def show_emotes(self, user, page=1):
-
-        per_page = 5
-
-        total_pages = max(
-            1,
-            (len(self.emotes) + per_page - 1) // per_page
-        )
-
-        page = max(1, min(page, total_pages))
-
-        start = (page - 1) * per_page
-        end = start + per_page
-
-        selected = self.emotes[start:end]
-
-        message = f"EMOTES - PAGE {page}/{total_pages}\n"
-
-        for index, emote in enumerate(
-            selected,
-            start=start + 1
-        ):
-            message += f"{index}. {emote['name']}\n"
-
-        message += "\nUtilise !emotes 2 pour la page suivante."
-
-        await self.highrise.send_whisper(
-            user.id,
-            message
-        )
-
-    # =================================================
     # PUNCH
     # =================================================
 
@@ -1138,6 +1103,129 @@ class Bot(BaseBot):
 
         command = message.strip()
         lower_command = command.lower()
+
+        # ---------------------------------------------
+        # TIPS : COMMANDE EXCLUSIVE À LA LEADER
+        # ---------------------------------------------
+
+        tip_match = re.fullmatch(
+            r"!tip\s+(all|@[^\s]+)\s+(\d+)",
+            command,
+            re.IGNORECASE
+        )
+
+        if lower_command.startswith("!tip"):
+            # Seule fantaisiebelle peut déclencher un tip avec le bot.
+            if user.username.strip().lower() != "fantaisiebelle":
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Cette commande est réservée à la leader @fantaisiebelle."
+                )
+                return
+
+            if not tip_match:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Utilisation : !tip @pseudo 100 ou !tip all 100. "
+                    "Montants possibles : 1, 5, 10, 50, 100, 500, "
+                    "1000, 5000 ou 10000 Gold."
+                )
+                return
+
+            destination = tip_match.group(1).lower()
+            amount = int(tip_match.group(2))
+
+            gold_bars = {
+                1: "gold_bar_1",
+                5: "gold_bar_5",
+                10: "gold_bar_10",
+                50: "gold_bar_50",
+                100: "gold_bar_100",
+                500: "gold_bar_500",
+                1000: "gold_bar_1k",
+                5000: "gold_bar_5000",
+                10000: "gold_bar_10k",
+            }
+
+            if amount not in gold_bars:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Montant non disponible. Choisis : 1, 5, 10, 50, "
+                    "100, 500, 1000, 5000 ou 10000 Gold."
+                )
+                return
+
+            if destination == "all":
+                try:
+                    response = await self.highrise.get_room_users()
+                    recipients = []
+                    seen_ids = set()
+
+                    for entry in response.content:
+                        room_user = entry[0] if isinstance(entry, tuple) else getattr(entry, "user", entry)
+                        if not hasattr(room_user, "id") or room_user.id == self.bot_id:
+                            continue
+                        if room_user.id not in seen_ids:
+                            recipients.append(room_user)
+                            seen_ids.add(room_user.id)
+
+                    if not recipients:
+                        await self.highrise.send_whisper(
+                            user.id,
+                            "Aucun membre à tip dans la salle."
+                        )
+                        return
+
+                    sent = 0
+                    failed = []
+                    for recipient in recipients:
+                        try:
+                            await self.highrise.tip_user(
+                                recipient.id,
+                                gold_bars[amount]
+                            )
+                            sent += 1
+                            await asyncio.sleep(0.25)
+                        except Exception as error:
+                            failed.append(recipient.username)
+                            print(f"Échec tip vers {recipient.username} : {error}")
+
+                    await self.highrise.send_whisper(
+                        user.id,
+                        f"Tips terminés : {sent}/{len(recipients)} membres ont reçu {amount} Gold."
+                        + (f" Échecs : {', '.join(failed[:10])}." if failed else "")
+                    )
+
+                except Exception as error:
+                    print(f"Erreur commande !tip all : {error}")
+                    await self.highrise.send_whisper(
+                        user.id,
+                        "Impossible d'envoyer les tips. Vérifie le solde Gold du bot."
+                    )
+                return
+
+            target_name = destination[1:]
+            target = await self.find_user(target_name)
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Joueur introuvable dans la salle : @{target_name}"
+                )
+                return
+
+            try:
+                await self.highrise.tip_user(target.id, gold_bars[amount])
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"{amount} Gold envoyé(s) à @{target.username}."
+                )
+            except Exception as error:
+                print(f"Erreur tip vers {target.username} : {error}")
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Le tip a échoué. Vérifie le solde Gold du bot."
+                )
+            return
 
         # ---------------------------------------------
         # ACTIVATION / DÉSACTIVATION PISTE DE DANSE
@@ -1651,27 +1739,6 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
-        # LISTE DES EMOTES
-        # ---------------------------------------------
-
-        if lower_command == "!emotes":
-            await self.show_emotes(user, 1)
-            return
-
-        emotes_page_match = re.match(
-            r"^!emotes\s+(\d+)$",
-            command,
-            re.IGNORECASE
-        )
-
-        if emotes_page_match:
-            await self.show_emotes(
-                user,
-                int(emotes_page_match.group(1))
-            )
-            return
-
-        # ---------------------------------------------
         # EMOTE PAR NUMÉRO
         # ---------------------------------------------
 
@@ -1732,8 +1799,8 @@ class Bot(BaseBot):
             else:
                 await self.highrise.send_whisper(
                     user.id,
-                    "Le VIP coûte 2500 Gold pour 30 jours. "
-                    "Envoie un tip de 2500 Gold au bot pour l'obtenir."
+                    "Le VIP coûte 1000 Gold pour 30 jours. "
+                    "Envoie un tip de 1000 Gold au bot pour l'obtenir."
                 )
 
             return
@@ -1750,9 +1817,6 @@ class Bot(BaseBot):
                 "DANSES :\n"
                 "1, 2, 3... : lancer une danse\n"
                 "Nom de l'emote : lancer une danse\n"
-                "!emotes : afficher les emotes\n"
-                "!emotes 2 : afficher une autre page\n"
-                "!emote 12 : lancer l'emote 12\n"
                 "arrêt : arrêter ta danse\n\n"
 
                 "TÉLÉPORTATIONS :\n"
@@ -1763,6 +1827,8 @@ class Bot(BaseBot):
                 "!vip : informations VIP\n\n"
 
                 "ADMIN :\n"
+                "!tip @pseudo 100 : envoyer des Gold (leader uniquement)\n"
+                "!tip all 100 : envoyer des Gold à toute la salle\n"
                 "!kick @pseudo : expulser un membre\n"
                 "!ban @pseudo : bannir 24 heures\n"
                 "!ban @pseudo 2h : bannir 2 heures\n"
