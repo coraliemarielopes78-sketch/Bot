@@ -36,7 +36,7 @@ VIP_USERS = [
     "Jeremy_boro",
 ]
 
-VIP_PRICE = 1000
+VIP_PRICE = 2500
 VIP_DURATION = 30 * 24 * 60 * 60
 DEFAULT_BAN_DURATION = 24 * 60 * 60
 
@@ -396,8 +396,8 @@ class Bot(BaseBot):
             await self.highrise.send_whisper(
                 user.id,
                 "🔒 Accès VIP réservé aux membres VIP ! 🖤\n"
-                "Le VIP coûte 1000 Gold pour 30 jours.\n"
-                "Envoie un tip de 1000 Gold a fantaisiebelle pour obtenir ton VIP."
+                "Le VIP coûte 2500 Gold pour 30 jours.\n"
+                "Envoie un tip de 2500 Gold a fantaisiebelle pour obtenir ton VIP."
             )
             return
 
@@ -1087,7 +1087,7 @@ class Bot(BaseBot):
             self.remember_user(user)
 
             await self.highrise.chat(
-                f"Bienvenue @{user.username} chez Nemesis ! 🖤"
+                f"Bonjour @{user.username} ! Bienvenue chez Nemesis ! 🖤"
             )
 
         except Exception as error:
