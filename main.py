@@ -1674,6 +1674,111 @@ class Bot(BaseBot):
 
             return
 
+           # ---------------------------------------------
+        # DANSE SUR TOUS LES MEMBRES (ADMIN)
+        # Exemple : 12 all
+        # ---------------------------------------------
+
+        admin_dance_all_match = re.fullmatch(
+            r"(\d+)\s+all",
+            command,
+            re.IGNORECASE
+        )
+
+        if admin_dance_all_match:
+
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            try:
+                number = int(admin_dance_all_match.group(1))
+                index = number - 1
+
+                if index < 0 or index >= len(self.emotes):
+                    await self.highrise.send_whisper(
+                        user.id,
+                        "Numéro d'emote invalide."
+                    )
+                    return
+
+                emote = self.emotes[index]
+
+                response = await self.highrise.get_room_users()
+                recipients = []
+                seen_ids = set()
+
+                for entry in response.content:
+                    room_user = (
+                        entry[0]
+                        if isinstance(entry, tuple)
+                        else getattr(entry, "user", entry)
+                    )
+
+                    if not hasattr(room_user, "id"):
+                        continue
+
+                    # Ne pas lancer l'emote sur le bot.
+                    if room_user.id == self.bot_id:
+                        continue
+
+                    # Éviter les doublons.
+                    if room_user.id in seen_ids:
+                        continue
+
+                    recipients.append(room_user)
+                    seen_ids.add(room_user.id)
+
+                if not recipients:
+                    await self.highrise.send_whisper(
+                        user.id,
+                        "Aucun membre présent dans la salle."
+                    )
+                    return
+
+                sent = 0
+                failed = []
+
+                for recipient in recipients:
+                    try:
+                        await self.play_emote(
+                            recipient.id,
+                            emote
+                        )
+
+                        sent += 1
+                        await asyncio.sleep(0.1)
+
+                    except Exception as error:
+                        failed.append(recipient.username)
+                        print(
+                            f"Erreur emote all sur "
+                            f"{recipient.username} : {error}"
+                        )
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"🖤 Emote « {emote['name']} » lancée "
+                    f"sur {sent}/{len(recipients)} membres."
+                    + (
+                        f" Échecs : {', '.join(failed[:10])}."
+                        if failed else ""
+                    )
+                )
+
+            except Exception as error:
+                print(f"Erreur commande emote all : {error}")
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Impossible de lancer l'emote sur tous les membres."
+                )
+
+            return
+
         # ---------------------------------------------
         # DANSE SUR UN AUTRE JOUEUR (ADMIN)
         # Exemple : 12 @pseudo
