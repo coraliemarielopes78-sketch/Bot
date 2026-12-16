@@ -44,9 +44,8 @@ PUNCH_EMOTE = "emote-judochop"
 FALL_EMOTE = "emote-fail1"
 PUNCH_DELAY = 0.8
 
-# Cycle court des emotes : relance avant la fin de l’animation.
-EMOTE_ACTIVE_TIME = 1.0
-EMOTE_GAP = 0.25
+# Les danses jouent leur durée complète, avec une pause minimale entre deux boucles.
+EMOTE_GAP = 0.1
 
 EMOTES_FILE = "emotes.json"
 VIP_FILE = "vip-data.json"
@@ -537,13 +536,9 @@ class Bot(BaseBot):
 
                 emote = self.dance_floor_sequence[self.dance_floor_index]
                 self.dance_floor_step_started = time.monotonic()
-                # On garde l'emote active peu de temps pour la relancer
-                # avant qu'elle arrive à sa fin complète.
-                original_duration = max(
+                # La danse collective joue l'emote jusqu'à sa fin complète.
+                self.dance_floor_step_duration = max(
                     0.1, float(emote.get("duration", 3))
-                )
-                self.dance_floor_step_duration = min(
-                    EMOTE_ACTIVE_TIME, original_duration
                 )
 
                 # La même emote démarre pour tous les membres présents.
@@ -902,10 +897,10 @@ class Bot(BaseBot):
                     user_id
                 )
 
-                # Relance l'emote après un court délai, sans attendre
-                # toute sa durée : cela évite que l'animation se termine.
+                # Laisse la danse se terminer entièrement, puis attend
+                # seulement une très courte pause avant de la relancer.
                 duration = max(0.1, float(emote.get("duration", 3)))
-                await asyncio.sleep(min(EMOTE_ACTIVE_TIME, duration))
+                await asyncio.sleep(duration)
                 await asyncio.sleep(EMOTE_GAP)
 
         except asyncio.CancelledError:
