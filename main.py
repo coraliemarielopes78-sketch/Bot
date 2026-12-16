@@ -45,22 +45,6 @@ FALL_EMOTE = "emote-fail1"
 PUNCH_DELAY = 0.8
 
 EMOTES_FILE = "emotes.json"
-
-# Emotes assises / allongees a relancer legerement avant leur fin
-# pour limiter le retour en position debout entre deux repetitions.
-POSE_EMOTES = {
-    "idle_layingdown2",
-    "idle_layingdown",
-    "idle-sleep",
-    "idle-floorsleeping2",
-    "idle-floorsleeping",
-    "idle-loop-sitfloor",
-    "sit-relaxed",
-    "sit-open",
-    "sit-idle-sleep",
-}
-POSE_RESTART_LEAD = 0.8
-
 VIP_FILE = "vip-data.json"
 USER_IDS_FILE = "user-ids.json"
 
@@ -540,7 +524,7 @@ class Bot(BaseBot):
         return dances
 
     async def dance_floor_loop(self):
-        """Joue une séquence commune de danses pour tous les membres."""
+        """Joue une séquence commune de 5 danses animées pour tous les membres."""
         current_task = asyncio.current_task()
         try:
             while self.dance_floor_enabled and self.dance_floor_users:
@@ -548,13 +532,13 @@ class Bot(BaseBot):
                     break
 
                 emote = self.dance_floor_sequence[self.dance_floor_index]
+                self.dance_floor_step_started = time.monotonic()
                 self.dance_floor_step_duration = max(
-                    0.1, float(emote.get("duration", 3) or 3)
+                    0.1, float(emote.get("duration", 3))
                 )
 
-                # Démarrage collectif : le délai d'envoi est compris dans la durée.
+                # La même emote démarre pour tous les membres présents.
                 users = list(self.dance_floor_users)
-                step_started = time.monotonic()
                 await asyncio.gather(
                     *[
                         self.highrise.send_emote(emote["id"], dancer_id)
@@ -563,12 +547,7 @@ class Bot(BaseBot):
                     return_exceptions=True
                 )
 
-                elapsed = time.monotonic() - step_started
-                remaining = max(0.0, self.dance_floor_step_duration - elapsed)
-                if remaining > 0:
-                    await asyncio.sleep(remaining)
-
-                # Aucun temps de pause ajouté entre deux danses.
+                await asyncio.sleep(self.dance_floor_step_duration)
                 self.dance_floor_index = (
                     self.dance_floor_index + 1
                 ) % len(self.dance_floor_sequence)
@@ -578,6 +557,7 @@ class Bot(BaseBot):
         except Exception as error:
             print(f"Erreur boucle piste de danse : {error}")
         finally:
+            # Ne pas effacer une nouvelle boucle si celle-ci a déjà redémarré.
             if self.dance_floor_task is current_task:
                 self.dance_floor_task = None
 
@@ -903,51 +883,28 @@ class Bot(BaseBot):
     # =================================================
 
     async def dance_loop(self, user_id, emote):
-        current_task = asyncio.current_task()
 
         try:
-            emote_id = str(emote.get("id", "")).lower()
-            duration = max(
-                0.1,
-                float(emote.get("duration", 3) or 3)
-            )
-
-            # Pour les poses assises/allongees, relancer un peu avant
-            # la fin afin d'eviter autant que possible l'animation debout.
-            if emote_id in POSE_EMOTES:
-                cycle_duration = max(
-                    0.1,
-                    duration - POSE_RESTART_LEAD
-                )
-            else:
-                # Les autres danses jouent leur duree complete.
-                cycle_duration = duration
-
             while True:
-                cycle_started = time.monotonic()
 
                 await self.highrise.send_emote(
                     emote["id"],
                     user_id
                 )
 
-                elapsed = time.monotonic() - cycle_started
-                remaining = max(
-                    0.0,
-                    cycle_duration - elapsed
-                )
+                duration = float(emote.get("duration", 3))
 
-                if remaining > 0:
-                    await asyncio.sleep(remaining)
+                await asyncio.sleep(duration)
+                await asyncio.sleep(0.1)
 
         except asyncio.CancelledError:
             pass
+
         except Exception as error:
             print(f"Erreur danse : {error}")
+
         finally:
-            # Ne pas supprimer une tache plus recente pour ce joueur.
-            if self.dance_tasks.get(user_id) is current_task:
-                self.dance_tasks.pop(user_id, None)
+            self.dance_tasks.pop(user_id, None)
 
     async def play_emote(self, user_id, emote):
 
