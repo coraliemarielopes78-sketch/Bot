@@ -18,7 +18,7 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 
 MOD_USERS = [
     "fantaisiebelle",
-    "kezora_",
+    "kezora_", 
     "Iegendarys",
     "lou.vrl",
     "Mlkidevil",
@@ -44,8 +44,11 @@ PUNCH_EMOTE = "emote-judochop"
 FALL_EMOTE = "emote-fail1"
 PUNCH_DELAY = 0.8
 
-# Emotes de position : relance légèrement anticipée
-POSE_LOOP_IDS = {
+EMOTES_FILE = "emotes.json"
+
+# Emotes assises / allongees a relancer legerement avant leur fin
+# pour limiter le retour en position debout entre deux repetitions.
+POSE_EMOTES = {
     "idle_layingdown2",
     "idle_layingdown",
     "idle-sleep",
@@ -56,10 +59,8 @@ POSE_LOOP_IDS = {
     "sit-open",
     "sit-idle-sleep",
 }
+POSE_RESTART_LEAD = 0.8
 
-POSE_LOOP_LEAD = 0.7
-
-EMOTES_FILE = "emotes.json"
 VIP_FILE = "vip-data.json"
 USER_IDS_FILE = "user-ids.json"
 
@@ -74,10 +75,10 @@ ROOM_INFO_MESSAGES = [
     "🎶 Dansez, discutez et profitez de l'ambiance Nemesis !",
 ]
 
-
 # =====================================================
 # BOT NEMESIS
 # =====================================================
+
 
 class Bot(BaseBot):
 
@@ -212,6 +213,7 @@ class Bot(BaseBot):
     # =================================================
     # CHARGEMENT DES DONNÉES
     # =================================================
+
 
     def load_emotes(self):
         try:
@@ -403,6 +405,7 @@ class Bot(BaseBot):
         ),
     }
 
+    
     async def teleport_user(self, user, destination):
         # Bloquer les non-VIP de la zone VIP
         if destination.lower() == "vip" and not self.is_vip(user.username):
@@ -426,6 +429,7 @@ class Bot(BaseBot):
                 user.id,
                 "Impossible de te téléporter."
             )
+
 
     async def freeze_user(self, admin, target):
 
@@ -903,21 +907,21 @@ class Bot(BaseBot):
 
         try:
             emote_id = str(emote.get("id", "")).lower()
-
             duration = max(
                 0.1,
                 float(emote.get("duration", 3) or 3)
             )
 
-            # Les poses assises et allongées sont relancées
-            # légèrement avant leur fin.
-            lead = (
-                POSE_LOOP_LEAD
-                if emote_id in POSE_LOOP_IDS
-                else 0.0
-            )
-
-            cycle_duration = max(0.1, duration - lead)
+            # Pour les poses assises/allongees, relancer un peu avant
+            # la fin afin d'eviter autant que possible l'animation debout.
+            if emote_id in POSE_EMOTES:
+                cycle_duration = max(
+                    0.1,
+                    duration - POSE_RESTART_LEAD
+                )
+            else:
+                # Les autres danses jouent leur duree complete.
+                cycle_duration = duration
 
             while True:
                 cycle_started = time.monotonic()
@@ -928,19 +932,20 @@ class Bot(BaseBot):
                 )
 
                 elapsed = time.monotonic() - cycle_started
-                remaining = max(0.0, cycle_duration - elapsed)
+                remaining = max(
+                    0.0,
+                    cycle_duration - elapsed
+                )
 
                 if remaining > 0:
                     await asyncio.sleep(remaining)
 
         except asyncio.CancelledError:
             pass
-
         except Exception as error:
             print(f"Erreur danse : {error}")
-
         finally:
-            # Ne pas supprimer une tâche plus récente pour ce joueur.
+            # Ne pas supprimer une tache plus recente pour ce joueur.
             if self.dance_tasks.get(user_id) is current_task:
                 self.dance_tasks.pop(user_id, None)
 
@@ -1651,6 +1656,7 @@ class Bot(BaseBot):
         # TÉLÉPORTER UN MEMBRE (ADMIN)
         # ---------------------------------------------
 
+        
         tp_match = re.match(
             r"^(vip|f1|bar|piste|dance|porte|door)\s+@(.+)$",
             command,
