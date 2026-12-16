@@ -44,9 +44,6 @@ PUNCH_EMOTE = "emote-judochop"
 FALL_EMOTE = "emote-fail1"
 PUNCH_DELAY = 0.8
 
-# Les danses jouent leur durée complète, avec une pause minimale entre deux boucles.
-EMOTE_GAP = 0.1
-
 EMOTES_FILE = "emotes.json"
 VIP_FILE = "vip-data.json"
 USER_IDS_FILE = "user-ids.json"
@@ -527,7 +524,7 @@ class Bot(BaseBot):
         return dances
 
     async def dance_floor_loop(self):
-        """Joue une séquence commune de 5 danses animées pour tous les membres."""
+        """Joue une séquence commune de danses pour tous les membres."""
         current_task = asyncio.current_task()
         try:
             while self.dance_floor_enabled and self.dance_floor_users:
@@ -535,14 +532,13 @@ class Bot(BaseBot):
                     break
 
                 emote = self.dance_floor_sequence[self.dance_floor_index]
-                self.dance_floor_step_started = time.monotonic()
-                # La danse collective joue l'emote jusqu'à sa fin complète.
                 self.dance_floor_step_duration = max(
-                    0.1, float(emote.get("duration", 3))
+                    0.1, float(emote.get("duration", 3) or 3)
                 )
 
-                # La même emote démarre pour tous les membres présents.
+                # Démarrage collectif : le délai d'envoi est compris dans la durée.
                 users = list(self.dance_floor_users)
+                step_started = time.monotonic()
                 await asyncio.gather(
                     *[
                         self.highrise.send_emote(emote["id"], dancer_id)
@@ -551,8 +547,12 @@ class Bot(BaseBot):
                     return_exceptions=True
                 )
 
-                await asyncio.sleep(self.dance_floor_step_duration)
-                await asyncio.sleep(EMOTE_GAP)
+                elapsed = time.monotonic() - step_started
+                remaining = max(0.0, self.dance_floor_step_duration - elapsed)
+                if remaining > 0:
+                    await asyncio.sleep(remaining)
+
+                # Aucun temps de pause ajouté entre deux danses.
                 self.dance_floor_index = (
                     self.dance_floor_index + 1
                 ) % len(self.dance_floor_sequence)
@@ -562,7 +562,6 @@ class Bot(BaseBot):
         except Exception as error:
             print(f"Erreur boucle piste de danse : {error}")
         finally:
-            # Ne pas effacer une nouvelle boucle si celle-ci a déjà redémarré.
             if self.dance_floor_task is current_task:
                 self.dance_floor_task = None
 
@@ -888,29 +887,32 @@ class Bot(BaseBot):
     # =================================================
 
     async def dance_loop(self, user_id, emote):
+        current_task = asyncio.current_task()
 
         try:
-            while True:
+            duration = max(0.1, float(emote.get("duration", 3) or 3))
 
+            while True:
+                # Relancer à la fin de la durée complète, sans pause volontaire.
+                cycle_started = time.monotonic()
                 await self.highrise.send_emote(
                     emote["id"],
                     user_id
                 )
 
-                # Laisse la danse se terminer entièrement, puis attend
-                # seulement une très courte pause avant de la relancer.
-                duration = max(0.1, float(emote.get("duration", 3)))
-                await asyncio.sleep(duration)
-                await asyncio.sleep(EMOTE_GAP)
+                elapsed = time.monotonic() - cycle_started
+                remaining = max(0.0, duration - elapsed)
+                if remaining > 0:
+                    await asyncio.sleep(remaining)
 
         except asyncio.CancelledError:
             pass
-
         except Exception as error:
             print(f"Erreur danse : {error}")
-
         finally:
-            self.dance_tasks.pop(user_id, None)
+            # Ne pas supprimer une tâche plus récente pour ce joueur.
+            if self.dance_tasks.get(user_id) is current_task:
+                self.dance_tasks.pop(user_id, None)
 
     async def play_emote(self, user_id, emote):
 
@@ -1676,76 +1678,6 @@ class Bot(BaseBot):
                 await self.highrise.send_whisper(
                     user.id,
                     "Impossible de téléporter ce membre."
-                )
-
-            return
-
-        # ---------------------------------------------
-        # DANSE POUR TOUTE LA SALLE
-        # Exemple : 133 all
-        # Accessible à tous les membres.
-        # ---------------------------------------------
-
-        all_dance_match = re.fullmatch(
-            r"(\d+)\s+all",
-            command,
-            re.IGNORECASE
-        )
-
-        if all_dance_match:
-            try:
-                index = int(all_dance_match.group(1)) - 1
-
-                if index < 0 or index >= len(self.emotes):
-                    await self.highrise.send_whisper(
-                        user.id,
-                        "Numéro d'emote invalide."
-                    )
-                    return
-
-                emote = self.emotes[index]
-                response = await self.highrise.get_room_users()
-                dancer_ids = set()
-
-                for entry in response.content:
-                    room_user = (
-                        entry[0] if isinstance(entry, tuple)
-                        else getattr(entry, "user", entry)
-                    )
-
-                    if not hasattr(room_user, "id"):
-                        continue
-                    if room_user.id == getattr(self, "bot_id", None):
-                        continue
-
-                    dancer_ids.add(room_user.id)
-
-                if not dancer_ids:
-                    await self.highrise.send_whisper(
-                        user.id,
-                        "Aucun membre trouvé dans la salle."
-                    )
-                    return
-
-                await asyncio.gather(
-                    *[
-                        self.play_emote(dancer_id, emote)
-                        for dancer_id in dancer_ids
-                    ],
-                    return_exceptions=True
-                )
-
-                await self.highrise.send_whisper(
-                    user.id,
-                    f"La danse {emote['name']} a été lancée pour "
-                    f"toute la salle ({len(dancer_ids)} membres) !"
-                )
-
-            except Exception as error:
-                print(f"Erreur danse pour toute la salle : {error}")
-                await self.highrise.send_whisper(
-                    user.id,
-                    "Impossible de lancer la danse pour toute la salle."
                 )
 
             return
