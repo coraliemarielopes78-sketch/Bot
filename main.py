@@ -19,9 +19,9 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 MOD_USERS = {
     "fantaisiebelle",
     "kezora_",
-    "Iegendarys",
-    "lou.vrl",
-    "Mlkidevil",
+    “Iegendarys",
+    "lou.lvr",
+    “Mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -29,9 +29,9 @@ MOD_USERS = {
 VIP_USERS = {
     "fantaisiebelle",
     "kezora_",
-    "Iegendarys",
-    "lou.vrl",
-    "Mlkidevil",
+    “iegendarys",
+    "lou.lvr",
+    “mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -1081,41 +1081,47 @@ class Bot(BaseBot):
         except Exception as error:
             print(f"Erreur VIP : {error}")
 
-       # =================================================
-    # ARRIVÉE DES JOUEURS - BIENVENUE PUBLIC
+    # =================================================
+    # ARRIVÉE DES JOUEURS
     # =================================================
 
- 
-async def on_user_join(self, user: User, position: Position):
-    print("=== ON_USER_JOIN DECLENCHE ===")
+    async def on_user_join(
+        self,
+        user: User,
+        position: Position
+    ):
+        try:
+            self.remember_user(user)
 
-    try:
-        username = user.username.strip().lower()
+            username = user.username.strip().lower()
 
-        print(f"Pseudo détecté : {user.username}")
-        print(f"Pseudo normalisé : {username}")
+            welcome_messages = {
+                “mlkidevil":
+                    "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
-        welcome_messages = {
-            "mlkidevil": "😂 @Mlkidevil : la noob de fortnite est arrivée",
-            "iegendarys": "👑 @Iegendarys : La légende des refs est là, attention !",
-            "kezora_": "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
-            "fantaisiebelle": "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
-            "lou.vrl": "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
-        }
+                "kezora_":
+                    "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
 
-        message = welcome_messages.get(
-            username,
-            f"Bonjour @{user.username} ! Bienvenue chez Nemesis ! 🖤"
-        )
+                "fantaisiebelle":
+                    "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-        print(f"Message envoyé : {message}")
+                “iegendarys":
+                    "👑 @Iegendarys : La légende des refs est là, attention !",
 
-        await self.highrise.chat(message)
+                "lou.lvr":
+                    "🔥 @lou.lvr : La folle de Nemesis dans la place, rien ne l'arrête",
+            }
 
-        print("Bienvenue envoyé avec succès !")
+            message = welcome_messages.get(
+                username,
+                f"Bonjour @{user.username} ! "
+                "Bienvenue chez Nemesis ! 🖤"
+            )
 
-    except Exception as error:
-        print(f"ERREUR ON_USER_JOIN : {repr(error)}")
+            await self.highrise.chat(message)
+
+        except Exception as error:
+            print(f"Erreur bienvenue : {error}")
 
     # =================================================
     # COMMANDES CHAT
@@ -1991,8 +1997,6 @@ async def on_user_join(self, user: User, position: Position):
                 "Prix : 1000 Gold pour 30 jours\n\n"
 
                 "ADMIN :\n"
-                "!tip @pseudo 100 : envoyer des Gold (leader uniquement)\n"
-                "!tip all 100 : envoyer des Gold à toute la salle\n"
                 "!kick @pseudo : expulser un membre\n"
                 "!ban @pseudo : bannir 24 heures\n"
                 "!ban @pseudo 2h : bannir 2 heures\n"
