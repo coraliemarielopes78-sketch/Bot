@@ -1093,10 +1093,11 @@ class Bot(BaseBot):
         try:
             self.remember_user(user)
 
-            username = user.username.strip().lower()
+            username = user.username.strip().casefold()
+            print(f"Joueur arrivé : [{user.username}] -> [{username}]")
 
             welcome_messages = {
-                "Mlkidevil":
+                "mlkidevil":
                     "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
                 "kezora_":
@@ -1105,7 +1106,7 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                "Iegendarys":
+                "iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.lvr":
