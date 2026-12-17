@@ -24,7 +24,7 @@ MOD_USERS = {
     "mlkidevil",
     "lleilow",
     "jeremy_boro",
-    "sultans_of_swing";
+    "sultans_of_swing",
 }
 
 VIP_USERS = {
@@ -35,7 +35,7 @@ VIP_USERS = {
     "mlkidevil",
     "lleilow",
     "jeremy_boro",
-    "sultans_of_swing";
+    "sultans_of_swing",
 }
 
 VIP_PRICE = 1000
