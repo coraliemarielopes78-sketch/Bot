@@ -20,20 +20,22 @@ MOD_USERS = {
     "fantaisiebelle",
     "kezora_",
     "iegendarys",
-    "lou.lvr",
+    "lou.vrl",
     "mlkidevil",
     "lleilow",
     "jeremy_boro",
+    "sultans_of_swing";
 }
 
 VIP_USERS = {
     "fantaisiebelle",
     "kezora_",
     "iegendarys",
-    "lou.lvr",
+    "lou.vrl",
     "mlkidevil",
     "lleilow",
     "jeremy_boro",
+    "sultans_of_swing";
 }
 
 VIP_PRICE = 1000
@@ -1108,8 +1110,14 @@ class Bot(BaseBot):
                 "iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
-                "lou.lvr":
-                    "🔥 @lou.lvr : La folle de Nemesis dans la place, rien ne l'arrête",
+                "lou.vrl":
+                    "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
+                
+                "sultans_of_swing";
+                    "😈 @sultans_of_swing: Le bourreau de N ",
+            
+                "lleilow";
+                    "💅 @lLeilow: La barbie de Nemesis vient d'arrivée ",
             }
 
             message = welcome_messages.get(
