@@ -1105,7 +1105,7 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                "iegendarys":
+                "Igendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.vrl":
