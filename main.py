@@ -1096,7 +1096,7 @@ class Bot(BaseBot):
             username = user.username.strip().lower()
 
             welcome_messages = {
-                "mlkidevil":
+                "Mlkidevil":
                     "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
                 "kezora_":
@@ -1105,7 +1105,7 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                "iegendarys":
+                "Iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.lvr":
