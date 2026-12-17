@@ -1081,8 +1081,8 @@ class Bot(BaseBot):
         except Exception as error:
             print(f"Erreur VIP : {error}")
 
-    # =================================================
-    # ARRIVÉE DES JOUEURS
+       # =================================================
+    # ARRIVÉE DES JOUEURS - BIENVENUE PUBLIC
     # =================================================
 
     async def on_user_join(
@@ -1097,7 +1097,7 @@ class Bot(BaseBot):
 
             welcome_messages = {
                 "mlkidevil":
-                    "😂 @mlkidevil : la noob de fortnite est arrivée",
+                    "😂 @mlkidevil : la noob de fortnite est arrivée !",
 
                 "kezora_":
                     "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
@@ -1105,20 +1105,25 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                "Iegendarys":
+                "iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.vrl":
-                    "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
+                    "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête !",
             }
 
             message = welcome_messages.get(
                 username,
-                f"Bonjour @{user.username} ! "
-                "Bienvenue chez Nemesis ! 🖤"
+                f"🖤 Bonjour @{user.username} ! "
+                "Bienvenue chez Nemesis !"
             )
 
+            # MESSAGE PUBLIC POUR TOUS LES JOUEURS
             await self.highrise.chat(message)
+
+            print(
+                f"Message de bienvenue public envoyé pour @{user.username}"
+            )
 
         except Exception as error:
             print(f"Erreur bienvenue : {error}")
