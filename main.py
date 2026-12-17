@@ -19,9 +19,9 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 MOD_USERS = {
     "fantaisiebelle",
     "kezora_",
-    "Iegendarys",
+    "iegendarys",
     "lou.lvr",
-    "Mlkidevil",
+    "mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -29,9 +29,9 @@ MOD_USERS = {
 VIP_USERS = {
     "fantaisiebelle",
     "kezora_",
-    "Iegendarys",
+    "iegendarys",
     "lou.lvr",
-    "Mlkidevil",
+    "mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
