@@ -19,9 +19,9 @@ ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 MOD_USERS = {
     "fantaisiebelle",
     "kezora_",
-    “Iegendarys",
+    "Iegendarys",
     "lou.lvr",
-    “Mlkidevil",
+    "Mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -29,9 +29,9 @@ MOD_USERS = {
 VIP_USERS = {
     "fantaisiebelle",
     "kezora_",
-    “iegendarys",
+    "Iegendarys",
     "lou.lvr",
-    “mlkidevil",
+    "Mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -1096,7 +1096,7 @@ class Bot(BaseBot):
             username = user.username.strip().lower()
 
             welcome_messages = {
-                “mlkidevil":
+                "mlkidevil":
                     "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
                 "kezora_":
@@ -1105,7 +1105,7 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                “iegendarys":
+                "iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.lvr":
