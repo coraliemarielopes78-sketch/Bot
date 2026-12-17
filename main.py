@@ -1085,48 +1085,31 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS - BIENVENUE PUBLIC
     # =================================================
 
-    async def on_user_join(
-        self,
-        user: User,
-        position: Position
-    ):
-        try:
-            self.remember_user(user)
+    async def on_user_join(self, user: User, position: Position):
+    try:
+        self.remember_user(user)
 
-            username = user.username.strip().lower()
+        username = user.username.strip().lower()
+        print(f"👤 Nouveau membre détecté : '{user.username}'")
+        print(f"🔎 Pseudo utilisé pour le bienvenue : '{username}'")
 
-            welcome_messages = {
-                "Mlkidevil":
-                    "😂 @Mlkidevil : la noob de fortnite est arrivée !",
+        welcome_messages = {
+            "Mlkidevil": "😂 @Mlkidevil : la noob de fortnite est arrivée",
+            "Iegendarys": "👑 @Iegendarys : La légende des refs est là, attention !",
+            "kezora_": "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
+            "fantaisiebelle": "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
+            "lou.vrl": "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
+        }
 
-                "kezora_":
-                    "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
+        message = welcome_messages.get(
+            username,
+            f"Bonjour @{user.username} ! Bienvenue chez Nemesis ! 🖤"
+        )
 
-                "fantaisiebelle":
-                    "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
+        await self.highrise.chat(message)
 
-                "Iegendarys":
-                    "👑 @Iegendarys : La légende des refs est là, attention !",
-
-                "lou.vrl":
-                    "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête !",
-            }
-
-            message = welcome_messages.get(
-                username,
-                f"🖤 Bonjour @{user.username} ! "
-                "Bienvenue chez Nemesis !"
-            )
-
-            # MESSAGE PUBLIC POUR TOUS LES JOUEURS
-            await self.highrise.chat(message)
-
-            print(
-                f"Message de bienvenue public envoyé pour @{user.username}"
-            )
-
-        except Exception as error:
-            print(f"Erreur bienvenue : {error}")
+    except Exception as error:
+        print(f"Erreur bienvenue : {error}")
 
     # =================================================
     # COMMANDES CHAT
