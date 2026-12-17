@@ -1086,18 +1086,13 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS
     # =================================================
 
-    async def on_user_join(
-        self,
-        user: User,
-        position: Position
-    ):
+    async def on_user_join(self, user: User, position: Position):
+        print("========== NOUVELLE ARRIVÉE ==========")
+
         try:
-            self.remember_user(user)
+            print(f"Pseudo reçu par le bot : {repr(user.username)}")
 
             username = user.username.strip().casefold()
-
-            print(f"JOUEUR ARRIVÉ : {repr(user.username)}")
-            print(f"PSEUDO NORMALISÉ : {repr(username)}")
 
             welcome_messages = {
                 "mlkidevil":
@@ -1116,18 +1111,32 @@ class Bot(BaseBot):
                     "🔥 @lou.lvr : La folle de Nemesis dans la place, rien ne l'arrête",
             }
 
-            message = welcome_messages.get(
-                username,
-                f"Bonjour @{user.username} ! "
-                "Bienvenue chez Nemesis ! 🖤"
-            )
+            message = welcome_messages.get(username)
 
-            print(f"MESSAGE DE BIENVENUE : {message}")
+            if message is None:
+                message = (
+                    f"Bonjour @{user.username} ! "
+                    "Bienvenue chez Nemesis ! 🖤"
+                )
+
+                print(f"Pseudo non reconnu : {repr(username)}")
+
+            else:
+                print(f"Message personnalisé trouvé pour : {username}")
+
+            self.remember_user(user)
+
+            print(f"Envoi du message : {message}")
 
             await self.highrise.chat(message)
 
+            print("Message de bienvenue envoyé avec succès.")
+
         except Exception as error:
-            print(f"Erreur bienvenue : {error}")
+            print(f"ERREUR DANS ON_USER_JOIN : {repr(error)}")
+
+        print("======================================")
+
 
     # =================================================
     # COMMANDES CHAT
