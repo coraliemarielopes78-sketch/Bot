@@ -1680,6 +1680,70 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
+        # SUMMON : TELEPORTER UN MEMBRE VERS L'ADMIN
+        # Exemple : !summom @pseudo:
+        # ---------------------------------------------
+
+        summon_match = re.fullmatch(
+            r"!summom\s+@?([^\s:]+):?",
+            command,
+            re.IGNORECASE
+        )
+
+        if summon_match:
+            if not self.is_admin(user.username):
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Commande réservée aux admins."
+                )
+                return
+
+            target_name = summon_match.group(1).strip()
+            target = await self.find_user(target_name)
+
+            if not target:
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"Joueur introuvable dans la salle : @{target_name}"
+                )
+                return
+
+            _, admin_position = await self.find_user_data(user.username)
+
+            if admin_position is None:
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Impossible de récupérer ta position."
+                )
+                return
+
+            try:
+                await self.highrise.teleport(
+                    target.id,
+                    admin_position
+                )
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"{target.username} a été téléporté vers toi !"
+                )
+
+                await self.highrise.send_whisper(
+                    target.id,
+                    f"Tu as été téléporté vers {user.username}."
+                )
+
+            except Exception as error:
+                print(f"Erreur summon : {error}")
+
+                await self.highrise.send_whisper(
+                    user.id,
+                    "Impossible de téléporter ce membre."
+                )
+
+            return
+
+        # ---------------------------------------------
         # TÉLÉPORTER UN MEMBRE (ADMIN)
         # ---------------------------------------------
 
@@ -2015,6 +2079,7 @@ class Bot(BaseBot):
                 "!freeze @pseudo : immobiliser un membre\n"
                 "!unfreeze @pseudo : libérer un membre\n"
                 "!punch @pseudo : faire un punch\n"
+                "!summom @pseudo: : téléporter un membre vers toi\n"
                 "vip @pseudo : téléporter un membre au VIP\n"
                 "f1 @pseudo : téléporter un membre à la F1\n"
                 "bar @pseudo : téléporter un membre au bar\n"
