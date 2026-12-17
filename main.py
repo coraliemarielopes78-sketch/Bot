@@ -1085,11 +1085,15 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS - BIENVENUE PUBLIC
     # =================================================
 
-   
-
+ 
 async def on_user_join(self, user: User, position: Position):
+    print("=== ON_USER_JOIN DECLENCHE ===")
+
     try:
         username = user.username.strip().lower()
+
+        print(f"Pseudo détecté : {user.username}")
+        print(f"Pseudo normalisé : {username}")
 
         welcome_messages = {
             "mlkidevil": "😂 @Mlkidevil : la noob de fortnite est arrivée",
@@ -1104,10 +1108,14 @@ async def on_user_join(self, user: User, position: Position):
             f"Bonjour @{user.username} ! Bienvenue chez Nemesis ! 🖤"
         )
 
+        print(f"Message envoyé : {message}")
+
         await self.highrise.chat(message)
 
+        print("Bienvenue envoyé avec succès !")
+
     except Exception as error:
-        print(f"Erreur bienvenue : {error}")
+        print(f"ERREUR ON_USER_JOIN : {repr(error)}")
 
     # =================================================
     # COMMANDES CHAT
