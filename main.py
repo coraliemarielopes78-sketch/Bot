@@ -1085,7 +1085,7 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS
     # =================================================
 
-    async def on_user_join(
+     async def on_user_join(
         self,
         user: User,
         position: Position
@@ -1093,7 +1093,7 @@ class Bot(BaseBot):
         try:
             self.remember_user(user)
 
-          username = user.username.strip().lower()
+            username = user.username.strip().lower()
 
             welcome_messages = {
                 "mlkidevil":
