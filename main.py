@@ -1081,52 +1081,53 @@ class Bot(BaseBot):
         except Exception as error:
             print(f"Erreur VIP : {error}")
 
+   
     # =================================================
     # ARRIVÉE DES JOUEURS
     # =================================================
 
-   async def on_user_join(
-    self,
-    user: User,
-    position: Position
-):
-    try:
-        self.remember_user(user)
+    async def on_user_join(
+        self,
+        user: User,
+        position: Position
+    ):
+        try:
+            self.remember_user(user)
 
-        username = user.username.strip().casefold()
+            username = user.username.strip().casefold()
 
-        print(f"JOUEUR ARRIVÉ : {repr(user.username)}")
-        print(f"PSEUDO NORMALISÉ : {repr(username)}")
+            print(f"JOUEUR ARRIVÉ : {repr(user.username)}")
+            print(f"PSEUDO NORMALISÉ : {repr(username)}")
 
-        welcome_messages = {
-            "mlkidevil":
-                "😂 @Mlkidevil : la noob de fortnite est arrivée",
+            welcome_messages = {
+                "mlkidevil":
+                    "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
-            "kezora_":
-                "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
+                "kezora_":
+                    "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
 
-            "fantaisiebelle":
-                "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
+                "fantaisiebelle":
+                    "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-            "iegendarys":
-                "👑 @Iegendarys : La légende des refs est là, attention !",
+                "iegendarys":
+                    "👑 @Iegendarys : La légende des refs est là, attention !",
 
-            "lou.lvr":
-                "🔥 @lou.lvr : La folle de Nemesis dans la place, rien ne l'arrête",
-        }
+                "lou.lvr":
+                    "🔥 @lou.lvr : La folle de Nemesis dans la place, rien ne l'arrête",
+            }
 
-        message = welcome_messages.get(
-            username,
-            f"Bonjour @{user.username} ! "
-            "Bienvenue chez Nemesis ! 🖤"
-        )
+            message = welcome_messages.get(
+                username,
+                f"Bonjour @{user.username} ! "
+                "Bienvenue chez Nemesis ! 🖤"
+            )
 
-        print(f"MESSAGE DE BIENVENUE : {message}")
+            print(f"MESSAGE DE BIENVENUE : {message}")
 
-        await self.highrise.chat(message)
+            await self.highrise.chat(message)
 
-    except Exception as error:
-        print(f"Erreur bienvenue : {error}")
+        except Exception as error:
+            print(f"Erreur bienvenue : {error}")
 
     # =================================================
     # COMMANDES CHAT
