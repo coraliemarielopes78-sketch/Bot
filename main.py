@@ -21,7 +21,7 @@ MOD_USERS = {
     "kezora_",
     "Iegendarys",
     "lou.vrl",
-    "mlkidevil",
+    "Mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -31,7 +31,7 @@ VIP_USERS = {
     "kezora_",
     "Iegendarys",
     "lou.vrl",
-    "mlkidevil",
+    "Mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -1096,8 +1096,8 @@ class Bot(BaseBot):
             username = user.username.strip().lower()
 
             welcome_messages = {
-                "mlkidevil":
-                    "😂 @mlkidevil : la noob de fortnite est arrivée !",
+                "Mlkidevil":
+                    "😂 @Mlkidevil : la noob de fortnite est arrivée !",
 
                 "kezora_":
                     "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
@@ -1105,7 +1105,7 @@ class Bot(BaseBot):
                 "fantaisiebelle":
                     "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
 
-                "Igendarys":
+                "Iegendarys":
                     "👑 @Iegendarys : La légende des refs est là, attention !",
 
                 "lou.vrl":
