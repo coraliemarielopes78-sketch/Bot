@@ -1085,17 +1085,15 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS - BIENVENUE PUBLIC
     # =================================================
 
-    async def on_user_join(self, user: User, position: Position):
-    try:
-        self.remember_user(user)
+   
 
+async def on_user_join(self, user: User, position: Position):
+    try:
         username = user.username.strip().lower()
-        print(f"👤 Nouveau membre détecté : '{user.username}'")
-        print(f"🔎 Pseudo utilisé pour le bienvenue : '{username}'")
 
         welcome_messages = {
-            "Mlkidevil": "😂 @Mlkidevil : la noob de fortnite est arrivée",
-            "Iegendarys": "👑 @Iegendarys : La légende des refs est là, attention !",
+            "mlkidevil": "😂 @Mlkidevil : la noob de fortnite est arrivée",
+            "iegendarys": "👑 @Iegendarys : La légende des refs est là, attention !",
             "kezora_": "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
             "fantaisiebelle": "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
             "lou.vrl": "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
