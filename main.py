@@ -1085,7 +1085,7 @@ class Bot(BaseBot):
     # ARRIVÉE DES JOUEURS
     # =================================================
 
-     async def on_user_join(
+    async def on_user_join(
         self,
         user: User,
         position: Position
