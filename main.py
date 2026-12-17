@@ -21,7 +21,7 @@ MOD_USERS = {
     "kezora_",
     "iegendarys",
     "lou.lvr",
-    "Mlkidevil",
+    "mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -31,7 +31,7 @@ VIP_USERS = {
     "kezora_",
     "iegendarys",
     "lou.lvr",
-    "Mlkidevil",
+    "mlkidevil",
     "lleilow",
     "jeremy_boro",
 }
@@ -1096,7 +1096,7 @@ class Bot(BaseBot):
             username = user.username.strip().lower()
 
             welcome_messages = {
-                "Mlkidevil":
+                "mlkidevil":
                     "😂 @Mlkidevil : la noob de fortnite est arrivée",
 
                 "kezora_":
