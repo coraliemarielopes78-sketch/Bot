@@ -16,28 +16,29 @@ from highrise.models import User, Position
 
 ROOM_ID = "6b09dd478b3a7160c1dc72e6"
 
-MOD_USERS = [
-    "fantaisiebelle",
-    "kezora_", 
-    "Iegendarys",
-    "lou.vrl",
-    "Mlkidevil",
-    "lLeilow",
-    "Jeremy_boro",
-]
-
-VIP_USERS = [
+MOD_USERS = {
     "fantaisiebelle",
     "kezora_",
     "Iegendarys",
     "lou.vrl",
-    "Mlkidevil",
-    "lLeilow",
-    "Jeremy_boro",
-]
+    "mlkidevil",
+    "lleilow",
+    "jeremy_boro",
+}
 
-VIP_PRICE = 2500
+VIP_USERS = {
+    "fantaisiebelle",
+    "kezora_",
+    "Iegendarys",
+    "lou.vrl",
+    "mlkidevil",
+    "lleilow",
+    "jeremy_boro",
+}
+
+VIP_PRICE = 1000
 VIP_DURATION = 30 * 24 * 60 * 60
+
 DEFAULT_BAN_DURATION = 24 * 60 * 60
 
 PUNCH_EMOTE = "emote-judochop"
@@ -59,28 +60,62 @@ ROOM_INFO_MESSAGES = [
     "🎶 Dansez, discutez et profitez de l'ambiance Nemesis !",
 ]
 
+
 # =====================================================
 # BOT NEMESIS
 # =====================================================
 
-
 class Bot(BaseBot):
+
+    TELEPORTS = {
+        "vip": Position(
+            x=17.0, y=20.0, z=17.0,
+            facing="FrontRight"
+        ),
+        "f1": Position(
+            x=16.0, y=8.0, z=16.0,
+            facing="FrontRight"
+        ),
+        "bar": Position(
+            x=11.0, y=0.0, z=18.0,
+            facing="FrontRight"
+        ),
+        "piste": Position(
+            x=9.0, y=0.0, z=10.0,
+            facing="FrontRight"
+        ),
+        "porte": Position(
+            x=20.0, y=0.0, z=8.0,
+            facing="FrontRight"
+        ),
+    }
+
+    DANCE_FLOOR_POINTS = [
+        (12.5, 14.508944511414),
+        (6.0100002288818, 14.5),
+        (5.500141620636, 5.5099987983704),
+        (12.489999771118, 5.5),
+    ]
 
     def __init__(self):
         super().__init__()
 
+        self.bot_id = None
+
         self.emotes = []
         self.dance_tasks = {}
+
         self.dance_floor_enabled = True
         self.dance_floor_users = set()
+        self.dance_floor_paused_users = set()
         self.dance_floor_sequence = []
         self.dance_floor_index = 0
         self.dance_floor_task = None
-        self.dance_floor_step_started = 0.0
-        self.dance_floor_step_duration = 0.0
+
         self.frozen_users = {}
         self.vip_data = {}
         self.user_ids = {}
+
         self.room_info_task = None
 
         self.load_emotes()
@@ -88,116 +123,8 @@ class Bot(BaseBot):
         self.load_user_ids()
 
     # =================================================
-    # ANNONCES AUTOMATIQUES DANS LE CHAT PUBLIC
+    # CHARGEMENT ET SAUVEGARDE DES DONNÉES
     # =================================================
-
-    async def room_info_loop(self):
-        previous_message = None
-
-        while True:
-            try:
-                await asyncio.sleep(
-                    random.randint(
-                        ROOM_INFO_MIN_DELAY,
-                        ROOM_INFO_MAX_DELAY
-                    )
-                )
-
-                available = [
-                    msg for msg in ROOM_INFO_MESSAGES
-                    if msg != previous_message
-                ]
-
-                message = random.choice(
-                    available or ROOM_INFO_MESSAGES
-                )
-
-                await self.highrise.chat(message)
-                previous_message = message
-
-                print(f"Annonce envoyée : {message}")
-
-            except asyncio.CancelledError:
-                break
-
-            except Exception as error:
-                print(f"Erreur annonce automatique : {error}")
-                await asyncio.sleep(10)
-
-    # =================================================
-    # POSITION DU BOT AU DÉMARRAGE
-    # =================================================
-
-    async def on_start(self, session_metadata):
-        self.bot_id = session_metadata.user_id
-
-        target_position = Position(
-            x=19.999799728394,
-            y=0.25,
-            z=9.0099983215332,
-            facing="FrontRight"
-        )
-
-        for attempt in range(1, 4):
-            try:
-                await asyncio.sleep(
-                    1.5 if attempt == 1 else 1.0
-                )
-
-                result = await self.highrise.teleport(
-                    self.bot_id,
-                    target_position
-                )
-
-                print(
-                    f"Téléportation tentative {attempt}/3 : {result}"
-                )
-
-                await asyncio.sleep(0.75)
-
-                room_users = await self.highrise.get_room_users()
-                bot_position = None
-
-                for room_user, position in room_users.content:
-                    if room_user.id == self.bot_id:
-                        bot_position = position
-                        break
-
-                if bot_position is not None:
-                    print(f"Position du bot : {bot_position}")
-
-                    if (
-                        isinstance(bot_position, Position)
-                        and abs(bot_position.x - target_position.x) < 0.05
-                        and abs(bot_position.y - target_position.y) < 0.05
-                        and abs(bot_position.z - target_position.z) < 0.05
-                    ):
-                        print("Nemesis est bien positionné.")
-                        break
-
-            except Exception as error:
-                print(
-                    f"Erreur placement tentative {attempt}/3 : {error}"
-                )
-
-        # Démarrer une seule boucle d'annonces automatiques.
-        if (
-            self.room_info_task is None
-            or self.room_info_task.done()
-        ):
-            self.room_info_task = asyncio.create_task(
-                self.room_info_loop()
-            )
-
-        print(
-            "Annonces automatiques Nemesis activées "
-            "(intervalle aléatoire de 5 à 10 minutes)."
-        )
-
-    # =================================================
-    # CHARGEMENT DES DONNÉES
-    # =================================================
-
 
     def load_emotes(self):
         try:
@@ -266,26 +193,25 @@ class Bot(BaseBot):
             print(f"Erreur mémorisation joueur : {error}")
 
     # =================================================
-    # OUTILS
+    # OUTILS ET VÉRIFICATIONS
     # =================================================
 
     def is_admin(self, username):
-        return username.lower() in [
-            name.lower() for name in MOD_USERS
-        ]
+        return username.strip().lower() in MOD_USERS
 
     def is_vip(self, username):
-        username = username.lower()
+        username = username.strip().lower()
 
-        if username in [name.lower() for name in VIP_USERS]:
+        if username in VIP_USERS:
             return True
 
         expiration = self.vip_data.get(username)
 
-        return bool(expiration and expiration > time.time())
+        return bool(
+            expiration and expiration > time.time()
+        )
 
     def parse_ban_duration(self, value):
-
         if not value:
             return DEFAULT_BAN_DURATION
 
@@ -315,7 +241,6 @@ class Bot(BaseBot):
         return None
 
     def format_ban_duration(self, duration):
-
         if duration % 86400 == 0:
             return f"{duration // 86400} jour(s)"
 
@@ -325,19 +250,15 @@ class Bot(BaseBot):
         return f"{duration // 60} minute(s)"
 
     async def find_user_data(self, username):
-
         username = username.replace("@", "").strip().lower()
 
         try:
             response = await self.highrise.get_room_users()
-            users = response.content
 
-            for entry in users:
-
+            for entry in response.content:
                 if isinstance(entry, tuple):
                     room_user = entry[0]
                     position = entry[1] if len(entry) > 1 else None
-
                 else:
                     room_user = getattr(entry, "user", entry)
                     position = getattr(entry, "position", None)
@@ -355,49 +276,130 @@ class Bot(BaseBot):
         return None, None
 
     async def find_user(self, username):
-        target, position = await self.find_user_data(username)
+        target, _ = await self.find_user_data(username)
         return target
+
+    # =================================================
+    # ANNONCES AUTOMATIQUES
+    # =================================================
+
+    async def room_info_loop(self):
+        previous_message = None
+
+        while True:
+            try:
+                await asyncio.sleep(
+                    random.randint(
+                        ROOM_INFO_MIN_DELAY,
+                        ROOM_INFO_MAX_DELAY
+                    )
+                )
+
+                available = [
+                    message
+                    for message in ROOM_INFO_MESSAGES
+                    if message != previous_message
+                ]
+
+                message = random.choice(
+                    available or ROOM_INFO_MESSAGES
+                )
+
+                await self.highrise.chat(message)
+                previous_message = message
+
+                print(f"Annonce envoyée : {message}")
+
+            except asyncio.CancelledError:
+                break
+
+            except Exception as error:
+                print(f"Erreur annonce automatique : {error}")
+                await asyncio.sleep(10)
+
+    # =================================================
+    # DÉMARRAGE DU BOT
+    # =================================================
+
+    async def on_start(self, session_metadata):
+        self.bot_id = session_metadata.user_id
+
+        target_position = Position(
+            x=19.999799728394,
+            y=0.25,
+            z=9.0099983215332,
+            facing="FrontRight"
+        )
+
+        for attempt in range(1, 4):
+            try:
+                await asyncio.sleep(
+                    1.5 if attempt == 1 else 1.0
+                )
+
+                result = await self.highrise.teleport(
+                    self.bot_id,
+                    target_position
+                )
+
+                print(
+                    f"Téléportation tentative {attempt}/3 : {result}"
+                )
+
+                await asyncio.sleep(0.75)
+
+                room_users = await self.highrise.get_room_users()
+                bot_position = None
+
+                for room_user, position in room_users.content:
+                    if room_user.id == self.bot_id:
+                        bot_position = position
+                        break
+
+                if bot_position is not None:
+                    print(f"Position du bot : {bot_position}")
+
+                    if (
+                        isinstance(bot_position, Position)
+                        and abs(bot_position.x - target_position.x) < 0.05
+                        and abs(bot_position.y - target_position.y) < 0.05
+                        and abs(bot_position.z - target_position.z) < 0.05
+                    ):
+                        print("Nemesis est bien positionné.")
+                        break
+
+            except Exception as error:
+                print(
+                    f"Erreur placement tentative {attempt}/3 : {error}"
+                )
+
+        if (
+            self.room_info_task is None
+            or self.room_info_task.done()
+        ):
+            self.room_info_task = asyncio.create_task(
+                self.room_info_loop()
+            )
+
+        print(
+            "Annonces automatiques Nemesis activées "
+            "(intervalle aléatoire de 5 à 10 minutes)."
+        )
 
     # =================================================
     # TÉLÉPORTATIONS
     # =================================================
 
-    TELEPORTS = {
-        "vip": Position(
-            x=17.0, y=20.0, z=17.0,
-            facing="FrontRight"
-        ),
-
-        "f1": Position(
-            x=16.0, y=8.0, z=16.0,
-            facing="FrontRight"
-        ),
-
-        "bar": Position(
-            x=11.0, y=0.0, z=18.0,
-            facing="FrontRight"
-        ),
-
-        "piste": Position(
-            x=9.0, y=0.0, z=10.0,
-            facing="FrontRight"
-        ),
-
-        "porte": Position(
-            x=20.0, y=0.0, z=8.0,
-            facing="FrontRight"
-        ),
-    }
-
-    
     async def teleport_user(self, user, destination):
-        # Bloquer les non-VIP de la zone VIP
-        if destination.lower() == "vip" and not self.is_vip(user.username):
+        if (
+            destination.lower() == "vip"
+            and not self.is_vip(user.username)
+        ):
             await self.highrise.send_whisper(
                 user.id,
                 "🔒 Accès VIP réservé aux membres VIP ! 🖤\n"
-                "Le VIP coûte 2500 Gold pour 30 jours.\n"
-                "Envoie un tip de 2500 Gold a fantaisiebelle pour obtenir ton VIP."
+                "Le VIP coûte 1000 Gold pour 30 jours.\n"
+                "Envoie un tip de 1000 Gold a fantaisiebelle pour obtenir ton VIP."
             )
             return
 
@@ -409,14 +411,17 @@ class Bot(BaseBot):
 
         except Exception as error:
             print(f"Erreur téléportation : {error}")
+
             await self.highrise.send_whisper(
                 user.id,
                 "Impossible de te téléporter."
             )
 
+    # =================================================
+    # FREEZE ET UNFREEZE
+    # =================================================
 
     async def freeze_user(self, admin, target):
-
         if target.id in self.frozen_users:
             await self.highrise.send_whisper(
                 admin.id,
@@ -424,9 +429,7 @@ class Bot(BaseBot):
             )
             return
 
-        found_user, position = await self.find_user_data(
-            target.username
-        )
+        _, position = await self.find_user_data(target.username)
 
         if position is None:
             await self.highrise.send_whisper(
@@ -448,7 +451,6 @@ class Bot(BaseBot):
         )
 
     async def unfreeze_user(self, admin, target):
-
         if target.id not in self.frozen_users:
             await self.highrise.send_whisper(
                 admin.id,
@@ -472,21 +474,14 @@ class Bot(BaseBot):
     # PISTE DE DANSE AUTOMATIQUE
     # =================================================
 
-    DANCE_FLOOR_POINTS = [
-        (12.5, 14.508944511414),
-        (6.0100002288818, 14.5),
-        (5.500141620636, 5.5099987983704),
-        (12.489999771118, 5.5)
-    ]
-
     def is_on_dance_floor(self, position):
-
         if not hasattr(position, "x") or not hasattr(position, "z"):
             return False
 
         x = position.x
         z = position.z
         points = self.DANCE_FLOOR_POINTS
+
         inside = False
         j = len(points) - 1
 
@@ -495,7 +490,10 @@ class Bot(BaseBot):
             xj, zj = points[j]
 
             if (zi > z) != (zj > z):
-                intersection = (xj - xi) * (z - zi) / (zj - zi) + xi
+                intersection = (
+                    (xj - xi) * (z - zi) / (zj - zi) + xi
+                )
+
                 if x < intersection:
                     inside = not inside
 
@@ -504,15 +502,12 @@ class Bot(BaseBot):
         return inside
 
     def get_animated_dances(self):
-        """Retourne uniquement les emotes correspondant à de vraies danses animées."""
         dances = []
 
         for emote in self.emotes:
             emote_id = str(emote.get("id", "")).lower()
             duration = float(emote.get("duration", 0) or 0)
 
-            # Les danses du fichier ont des identifiants dance-*.
-            # Certaines danses sont classées sous idle-dance-*.
             is_dance = (
                 emote_id.startswith("dance-")
                 or emote_id.startswith("idle-dance-")
@@ -524,40 +519,51 @@ class Bot(BaseBot):
         return dances
 
     async def dance_floor_loop(self):
-        """Joue une séquence commune de 5 danses animées pour tous les membres."""
         current_task = asyncio.current_task()
+
         try:
-            while self.dance_floor_enabled and self.dance_floor_users:
+            while (
+                self.dance_floor_enabled
+                and self.dance_floor_users
+            ):
                 if not self.dance_floor_sequence:
                     break
 
-                emote = self.dance_floor_sequence[self.dance_floor_index]
-                self.dance_floor_step_started = time.monotonic()
-                self.dance_floor_step_duration = max(
-                    0.1, float(emote.get("duration", 3))
+                emote = self.dance_floor_sequence[
+                    self.dance_floor_index
+                ]
+
+                duration = max(
+                    0.1,
+                    float(emote.get("duration", 3))
                 )
 
-                # La même emote démarre pour tous les membres présents.
                 users = list(self.dance_floor_users)
+
                 await asyncio.gather(
                     *[
-                        self.highrise.send_emote(emote["id"], dancer_id)
+                        self.highrise.send_emote(
+                            emote["id"],
+                            dancer_id
+                        )
                         for dancer_id in users
                     ],
                     return_exceptions=True
                 )
 
-                await asyncio.sleep(self.dance_floor_step_duration)
+                await asyncio.sleep(duration)
+
                 self.dance_floor_index = (
                     self.dance_floor_index + 1
                 ) % len(self.dance_floor_sequence)
 
         except asyncio.CancelledError:
             pass
+
         except Exception as error:
             print(f"Erreur boucle piste de danse : {error}")
+
         finally:
-            # Ne pas effacer une nouvelle boucle si celle-ci a déjà redémarré.
             if self.dance_floor_task is current_task:
                 self.dance_floor_task = None
 
@@ -573,69 +579,84 @@ class Bot(BaseBot):
 
         self.dance_floor_users.add(user_id)
 
-        # Le premier membre déclenche une séquence de 5 danses animées
-        # choisies aléatoirement. Tous les membres suivent cette même séquence.
-        if self.dance_floor_task is None or self.dance_floor_task.done():
+        if (
+            self.dance_floor_task is None
+            or self.dance_floor_task.done()
+        ):
             sequence_length = min(5, len(dance_emotes))
+
             self.dance_floor_sequence = random.sample(
-                dance_emotes, sequence_length
+                dance_emotes,
+                sequence_length
             )
+
             self.dance_floor_index = 0
+
             self.dance_floor_task = asyncio.create_task(
                 self.dance_floor_loop()
             )
+
         else:
-            # Le membre qui arrive rejoint l'emote actuellement jouée.
-            emote = self.dance_floor_sequence[self.dance_floor_index]
+            emote = self.dance_floor_sequence[
+                self.dance_floor_index
+            ]
+
             try:
-                await self.highrise.send_emote(emote["id"], user_id)
+                await self.highrise.send_emote(
+                    emote["id"],
+                    user_id
+                )
+
             except Exception as error:
-                print(f"Erreur démarrage danse piste pour {user_id} : {error}")
+                print(
+                    f"Erreur démarrage danse piste pour {user_id} : {error}"
+                )
 
         print(f"{user_id} a rejoint la danse collective.")
 
     async def dance_floor_stop(self, user_id):
         self.dance_floor_users.discard(user_id)
+
         await self.stop_emote(user_id)
+
         print(f"Danse automatique arrêtée pour {user_id}.")
 
-        # Si la piste devient vide, on arrête et réinitialise la séquence.
         if not self.dance_floor_users:
             task = self.dance_floor_task
             self.dance_floor_task = None
+
             if task and not task.done():
                 task.cancel()
+
             self.dance_floor_sequence = []
             self.dance_floor_index = 0
 
     # =================================================
-    # DÉPLACEMENT : GESTION DU FREEZE
+    # DÉPLACEMENT ET GESTION DU FREEZE
     # =================================================
 
     async def on_user_move(self, user_id, position: Position):
-
         if hasattr(user_id, "id"):
             user_id = user_id.id
-
-        # ---------------------------------------------
-        # DÉTECTION DE LA PISTE DE DANSE
-        # ---------------------------------------------
 
         if self.dance_floor_enabled:
             on_floor = self.is_on_dance_floor(position)
 
-            if on_floor and user_id not in self.dance_floor_users:
-                await self.dance_floor_start(user_id)
+            if not on_floor:
+                self.dance_floor_paused_users.discard(user_id)
 
-            elif not on_floor and user_id in self.dance_floor_users:
-                await self.dance_floor_stop(user_id)
+                if user_id in self.dance_floor_users:
+                    await self.dance_floor_stop(user_id)
+
+            elif (
+                on_floor
+                and user_id not in self.dance_floor_users
+                and user_id not in self.dance_floor_paused_users
+            ):
+                await self.dance_floor_start(user_id)
 
         elif user_id in self.dance_floor_users:
             await self.dance_floor_stop(user_id)
-
-        # ---------------------------------------------
-        # SYSTÈME DE FREEZE EXISTANT
-        # ---------------------------------------------
 
         if user_id not in self.frozen_users:
             return
@@ -661,11 +682,10 @@ class Bot(BaseBot):
             print(f"Erreur freeze : {error}")
 
     # =================================================
-    # BAN
+    # BAN ET UNBAN
     # =================================================
 
     async def ban_user(self, admin, target, duration):
-
         if target.id == admin.id:
             await self.highrise.send_whisper(
                 admin.id,
@@ -693,6 +713,7 @@ class Bot(BaseBot):
             )
 
             self.frozen_users.pop(target.id, None)
+            self.dance_floor_users.discard(target.id)
 
             duration_text = self.format_ban_duration(duration)
 
@@ -714,15 +735,10 @@ class Bot(BaseBot):
                 "Le bannissement a échoué. Vérifie les permissions du bot."
             )
 
-    # =================================================
-    # UNBAN
-    # =================================================
-
     async def unban_user(self, admin, username):
-
         username = username.replace("@", "").strip().lower()
 
-        if username in [name.lower() for name in MOD_USERS]:
+        if username in MOD_USERS:
             await self.highrise.send_whisper(
                 admin.id,
                 "Cette commande ne peut pas être utilisée sur un admin."
@@ -768,7 +784,6 @@ class Bot(BaseBot):
     # =================================================
 
     async def kick_user(self, admin, target):
-
         if target.id == admin.id:
             await self.highrise.send_whisper(
                 admin.id,
@@ -796,6 +811,7 @@ class Bot(BaseBot):
             )
 
             self.frozen_users.pop(target.id, None)
+            self.dance_floor_users.discard(target.id)
 
             await self.highrise.send_whisper(
                 admin.id,
@@ -813,11 +829,10 @@ class Bot(BaseBot):
             )
 
     # =================================================
-    # MUTE
+    # MUTE ET UNMUTE
     # =================================================
 
     async def mute_user(self, admin, target):
-
         if target.id == admin.id:
             await self.highrise.send_whisper(
                 admin.id,
@@ -852,12 +867,7 @@ class Bot(BaseBot):
                 "Impossible de mute ce membre."
             )
 
-    # =================================================
-    # UNMUTE
-    # =================================================
-
     async def unmute_user(self, admin, target):
-
         try:
             await self.highrise.moderate_room(
                 target.id,
@@ -883,19 +893,17 @@ class Bot(BaseBot):
     # =================================================
 
     async def dance_loop(self, user_id, emote):
+        current_task = asyncio.current_task()
 
         try:
             while True:
-
                 await self.highrise.send_emote(
                     emote["id"],
                     user_id
                 )
 
                 duration = float(emote.get("duration", 3))
-
-                await asyncio.sleep(duration)
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(max(0.1, duration))
 
         except asyncio.CancelledError:
             pass
@@ -904,10 +912,10 @@ class Bot(BaseBot):
             print(f"Erreur danse : {error}")
 
         finally:
-            self.dance_tasks.pop(user_id, None)
+            if self.dance_tasks.get(user_id) is current_task:
+                self.dance_tasks.pop(user_id, None)
 
     async def play_emote(self, user_id, emote):
-
         await self.stop_emote(
             user_id,
             replace_animation=False
@@ -924,7 +932,6 @@ class Bot(BaseBot):
         user_id,
         replace_animation=True
     ):
-
         task = self.dance_tasks.get(user_id)
 
         if task:
@@ -946,11 +953,10 @@ class Bot(BaseBot):
                 print(f"Erreur arrêt emote : {error}")
 
     # =================================================
-    # DANSE PAR NUMÉRO
+    # DANSE PAR NUMÉRO OU PAR NOM
     # =================================================
 
     async def dance_by_number(self, user, number):
-
         try:
             index = int(number) - 1
 
@@ -976,12 +982,7 @@ class Bot(BaseBot):
             print(f"Erreur danse numéro : {error}")
             return False
 
-    # =================================================
-    # DANSE PAR NOM
-    # =================================================
-
     async def dance_by_name(self, user, name):
-
         search = name.strip().lower()
 
         matching_emote = next(
@@ -995,7 +996,10 @@ class Bot(BaseBot):
         if not matching_emote:
             return False
 
-        await self.play_emote(user.id, matching_emote)
+        await self.play_emote(
+            user.id,
+            matching_emote
+        )
 
         await self.highrise.send_whisper(
             user.id,
@@ -1009,7 +1013,6 @@ class Bot(BaseBot):
     # =================================================
 
     async def punch_user(self, user, target):
-
         try:
             await self.stop_emote(
                 user.id,
@@ -1051,24 +1054,29 @@ class Bot(BaseBot):
     # =================================================
 
     async def add_vip(self, username):
+        username = username.strip().lower()
 
-        username = username.lower()
-
-        self.vip_data[username] = time.time() + VIP_DURATION
+        self.vip_data[username] = (
+            time.time() + VIP_DURATION
+        )
 
         self.save_vip()
 
     async def on_tip(self, sender: User, receiver: User, tip):
-
         try:
-            if tip.amount >= VIP_PRICE:
+            if receiver.id != self.bot_id:
+                return
 
-                await self.add_vip(sender.username)
+            if tip.amount < VIP_PRICE:
+                return
 
-                await self.highrise.chat(
-                    f"Félicitations @{sender.username} ! "
-                    f"Tu as obtenu le VIP Nemesis pour 30 jours ! 🖤"
-                )
+            await self.add_vip(sender.username)
+
+            await self.highrise.send_whisper(
+                sender.id,
+                "🖤 Félicitations ! Ton VIP Nemesis est activé "
+                "pour 30 jours grâce à ton tip de 1000 Gold !"
+            )
 
         except Exception as error:
             print(f"Erreur VIP : {error}")
@@ -1082,13 +1090,35 @@ class Bot(BaseBot):
         user: User,
         position: Position
     ):
-
         try:
             self.remember_user(user)
 
-            await self.highrise.chat(
-                f"Bonjour @{user.username} ! Bienvenue chez Nemesis ! 🖤"
+            username = user.username.strip().lower()
+
+            welcome_messages = {
+                "mlkidevil":
+                    "😂 @mlkidevil : la noob de fortnite est arrivée",
+
+                "kezora_":
+                    "🦖 @kezora_ : Le Dino arrive faites RWARRrr !",
+
+                "fantaisiebelle":
+                    "🐥 @fantaisiebelle : Le petit poussin fait Quick Quick !",
+
+                "Iegendarys":
+                    "👑 @Iegendarys : La légende des refs est là, attention !",
+
+                "lou.vrl":
+                    "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
+            }
+
+            message = welcome_messages.get(
+                username,
+                f"Bonjour @{user.username} ! "
+                "Bienvenue chez Nemesis ! 🖤"
             )
+
+            await self.highrise.chat(message)
 
         except Exception as error:
             print(f"Erreur bienvenue : {error}")
@@ -1098,14 +1128,13 @@ class Bot(BaseBot):
     # =================================================
 
     async def on_chat(self, user: User, message: str):
-
         self.remember_user(user)
 
         command = message.strip()
         lower_command = command.lower()
 
         # ---------------------------------------------
-        # TIPS : COMMANDE EXCLUSIVE À LA LEADER
+        # TIPS : LEADER UNIQUEMENT
         # ---------------------------------------------
 
         tip_match = re.fullmatch(
@@ -1115,7 +1144,6 @@ class Bot(BaseBot):
         )
 
         if lower_command.startswith("!tip"):
-            # Seule fantaisiebelle peut déclencher un tip avec le bot.
             if user.username.strip().lower() != "fantaisiebelle":
                 await self.highrise.send_whisper(
                     user.id,
@@ -1127,8 +1155,8 @@ class Bot(BaseBot):
                 await self.highrise.send_whisper(
                     user.id,
                     "Utilisation : !tip @pseudo 100 ou !tip all 100. "
-                    "Montants possibles : 1, 5, 10, 50, 100, 500, "
-                    "1000, 5000 ou 10000 Gold."
+                    "Montants : 1, 5, 10, 50, 100, 500, 1000, "
+                    "5000 ou 10000 Gold."
                 )
                 return
 
@@ -1158,16 +1186,28 @@ class Bot(BaseBot):
             if destination == "all":
                 try:
                     response = await self.highrise.get_room_users()
+
                     recipients = []
                     seen_ids = set()
 
                     for entry in response.content:
-                        room_user = entry[0] if isinstance(entry, tuple) else getattr(entry, "user", entry)
-                        if not hasattr(room_user, "id") or room_user.id == self.bot_id:
+                        room_user = (
+                            entry[0]
+                            if isinstance(entry, tuple)
+                            else getattr(entry, "user", entry)
+                        )
+
+                        if not hasattr(room_user, "id"):
                             continue
-                        if room_user.id not in seen_ids:
-                            recipients.append(room_user)
-                            seen_ids.add(room_user.id)
+
+                        if room_user.id == self.bot_id:
+                            continue
+
+                        if room_user.id in seen_ids:
+                            continue
+
+                        recipients.append(room_user)
+                        seen_ids.add(room_user.id)
 
                     if not recipients:
                         await self.highrise.send_whisper(
@@ -1178,34 +1218,47 @@ class Bot(BaseBot):
 
                     sent = 0
                     failed = []
+
                     for recipient in recipients:
                         try:
                             await self.highrise.tip_user(
                                 recipient.id,
                                 gold_bars[amount]
                             )
+
                             sent += 1
                             await asyncio.sleep(0.25)
+
                         except Exception as error:
                             failed.append(recipient.username)
-                            print(f"Échec tip vers {recipient.username} : {error}")
+                            print(
+                                f"Échec tip vers {recipient.username} : {error}"
+                            )
 
                     await self.highrise.send_whisper(
                         user.id,
-                        f"Tips terminés : {sent}/{len(recipients)} membres ont reçu {amount} Gold."
-                        + (f" Échecs : {', '.join(failed[:10])}." if failed else "")
+                        f"Tips terminés : {sent}/{len(recipients)} "
+                        f"membres ont reçu {amount} Gold."
+                        + (
+                            f" Échecs : {', '.join(failed[:10])}."
+                            if failed else ""
+                        )
                     )
 
                 except Exception as error:
                     print(f"Erreur commande !tip all : {error}")
+
                     await self.highrise.send_whisper(
                         user.id,
-                        "Impossible d'envoyer les tips. Vérifie le solde Gold du bot."
+                        "Impossible d'envoyer les tips. "
+                        "Vérifie le solde Gold du bot."
                     )
+
                 return
 
             target_name = destination[1:]
             target = await self.find_user(target_name)
+
             if not target:
                 await self.highrise.send_whisper(
                     user.id,
@@ -1214,25 +1267,31 @@ class Bot(BaseBot):
                 return
 
             try:
-                await self.highrise.tip_user(target.id, gold_bars[amount])
+                await self.highrise.tip_user(
+                    target.id,
+                    gold_bars[amount]
+                )
+
                 await self.highrise.send_whisper(
                     user.id,
                     f"{amount} Gold envoyé(s) à @{target.username}."
                 )
+
             except Exception as error:
                 print(f"Erreur tip vers {target.username} : {error}")
+
                 await self.highrise.send_whisper(
                     user.id,
                     "Le tip a échoué. Vérifie le solde Gold du bot."
                 )
+
             return
 
         # ---------------------------------------------
-        # ACTIVATION / DÉSACTIVATION PISTE DE DANSE
+        # ACTIVATION / DÉSACTIVATION PISTE
         # ---------------------------------------------
 
         if lower_command in ["!piste on", "!piste off"]:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1254,8 +1313,12 @@ class Bot(BaseBot):
                 for dancer_id in list(self.dance_floor_users):
                     await self.dance_floor_stop(dancer_id)
 
-                if self.dance_floor_task and not self.dance_floor_task.done():
+                if (
+                    self.dance_floor_task
+                    and not self.dance_floor_task.done()
+                ):
                     self.dance_floor_task.cancel()
+
                 self.dance_floor_task = None
                 self.dance_floor_sequence = []
                 self.dance_floor_index = 0
@@ -1272,8 +1335,7 @@ class Bot(BaseBot):
         # ---------------------------------------------
 
         if lower_command == "!position":
-
-            target, position = await self.find_user_data(user.username)
+            _, position = await self.find_user_data(user.username)
 
             if position:
                 await self.highrise.send_whisper(
@@ -1295,8 +1357,12 @@ class Bot(BaseBot):
         # ---------------------------------------------
 
         if lower_command in ["arrêt", "arret", "stop", "!stop"]:
+            self.dance_floor_paused_users.add(user.id)
 
-            await self.stop_emote(user.id)
+            if user.id in self.dance_floor_users:
+                await self.dance_floor_stop(user.id)
+            else:
+                await self.stop_emote(user.id)
 
             await self.highrise.send_whisper(
                 user.id,
@@ -1316,7 +1382,6 @@ class Bot(BaseBot):
         )
 
         if stop_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1334,7 +1399,12 @@ class Bot(BaseBot):
                 )
                 return
 
-            await self.stop_emote(target.id)
+            self.dance_floor_paused_users.add(target.id)
+
+            if target.id in self.dance_floor_users:
+                await self.dance_floor_stop(target.id)
+            else:
+                await self.stop_emote(target.id)
 
             await self.highrise.send_whisper(
                 user.id,
@@ -1354,7 +1424,6 @@ class Bot(BaseBot):
         )
 
         if kick_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1387,7 +1456,6 @@ class Bot(BaseBot):
         )
 
         if ban_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1430,7 +1498,6 @@ class Bot(BaseBot):
         )
 
         if unban_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1445,7 +1512,7 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
-        # MUTE (ADMIN)
+        # MUTE
         # ---------------------------------------------
 
         mute_match = re.match(
@@ -1455,7 +1522,6 @@ class Bot(BaseBot):
         )
 
         if mute_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1478,7 +1544,7 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
-        # UNMUTE (ADMIN)
+        # UNMUTE
         # ---------------------------------------------
 
         unmute_match = re.match(
@@ -1488,7 +1554,6 @@ class Bot(BaseBot):
         )
 
         if unmute_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1521,7 +1586,6 @@ class Bot(BaseBot):
         )
 
         if freeze_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1554,7 +1618,6 @@ class Bot(BaseBot):
         )
 
         if unfreeze_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1587,7 +1650,6 @@ class Bot(BaseBot):
         )
 
         if punch_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1613,7 +1675,6 @@ class Bot(BaseBot):
         # TÉLÉPORTER UN MEMBRE (ADMIN)
         # ---------------------------------------------
 
-        
         tp_match = re.match(
             r"^(vip|f1|bar|piste|dance|porte|door)\s+@(.+)$",
             command,
@@ -1621,7 +1682,6 @@ class Bot(BaseBot):
         )
 
         if tp_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1643,6 +1703,16 @@ class Bot(BaseBot):
                 await self.highrise.send_whisper(
                     user.id,
                     f"Joueur introuvable : {target_name}"
+                )
+                return
+
+            if (
+                destination == "vip"
+                and not self.is_vip(target.username)
+            ):
+                await self.highrise.send_whisper(
+                    user.id,
+                    f"{target.username} ne possède pas le VIP."
                 )
                 return
 
@@ -1674,7 +1744,7 @@ class Bot(BaseBot):
 
             return
 
-           # ---------------------------------------------
+        # ---------------------------------------------
         # DANSE SUR TOUS LES MEMBRES (ADMIN)
         # Exemple : 12 all
         # ---------------------------------------------
@@ -1686,7 +1756,6 @@ class Bot(BaseBot):
         )
 
         if admin_dance_all_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1708,6 +1777,7 @@ class Bot(BaseBot):
                 emote = self.emotes[index]
 
                 response = await self.highrise.get_room_users()
+
                 recipients = []
                 seen_ids = set()
 
@@ -1721,11 +1791,9 @@ class Bot(BaseBot):
                     if not hasattr(room_user, "id"):
                         continue
 
-                    # Ne pas lancer l'emote sur le bot.
                     if room_user.id == self.bot_id:
                         continue
 
-                    # Éviter les doublons.
                     if room_user.id in seen_ids:
                         continue
 
@@ -1754,6 +1822,7 @@ class Bot(BaseBot):
 
                     except Exception as error:
                         failed.append(recipient.username)
+
                         print(
                             f"Erreur emote all sur "
                             f"{recipient.username} : {error}"
@@ -1790,7 +1859,6 @@ class Bot(BaseBot):
         )
 
         if admin_dance_match:
-
             if not self.is_admin(user.username):
                 await self.highrise.send_whisper(
                     user.id,
@@ -1836,7 +1904,7 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
-        # DANSE PAR NUMÉRO POUR TOUS
+        # DANSE PAR NUMÉRO
         # ---------------------------------------------
 
         if command.isdigit():
@@ -1882,7 +1950,6 @@ class Bot(BaseBot):
         }
 
         if lower_command in teleport_aliases:
-
             await self.teleport_user(
                 user,
                 teleport_aliases[lower_command]
@@ -1890,22 +1957,20 @@ class Bot(BaseBot):
             return
 
         # ---------------------------------------------
-        # VIP
+        # INFORMATIONS VIP
         # ---------------------------------------------
 
         if lower_command == "!vip":
-
             if self.is_vip(user.username):
                 await self.highrise.send_whisper(
                     user.id,
                     "Tu possèdes déjà le VIP Nemesis ! 🖤"
                 )
-
             else:
                 await self.highrise.send_whisper(
                     user.id,
                     "Le VIP coûte 1000 Gold pour 30 jours. "
-                    "Envoie un tip de 1000 Gold au bot pour l'obtenir."
+                    "Envoie un tip de 1000 Gold a fantaisiebelle pour l'obtenir."
                 )
 
             return
@@ -1915,7 +1980,6 @@ class Bot(BaseBot):
         # ---------------------------------------------
 
         if lower_command in ["!help", "!aide"]:
-
             help_message = (
                 "🖤 NEMESIS - COMMANDES 🖤\n\n"
 
@@ -1929,7 +1993,8 @@ class Bot(BaseBot):
                 "!position : afficher tes coordonnées\n\n"
 
                 "VIP :\n"
-                "!vip : informations VIP\n\n"
+                "!vip : informations VIP\n"
+                "Prix : 1000 Gold pour 30 jours\n\n"
 
                 "ADMIN :\n"
                 "!tip @pseudo 100 : envoyer des Gold (leader uniquement)\n"
@@ -1950,7 +2015,8 @@ class Bot(BaseBot):
                 "piste @pseudo : téléporter un membre sur la piste\n"
                 "porte @pseudo : téléporter un membre à l'entrée\n"
                 "arrêt @pseudo : arrêter sa danse\n"
-                "12 @pseudo : lancer une danse sur un membre\n\n"
+                "12 @pseudo : lancer une danse sur un membre\n"
+                "12 all : lancer une danse sur tous les membres\n\n"
 
                 "!infos : informations Nemesis\n"
                 "!event : informations événement"
@@ -1968,14 +2034,12 @@ class Bot(BaseBot):
         # ---------------------------------------------
 
         if lower_command == "!infos":
-
             await self.highrise.send_whisper(
                 user.id,
                 "Bienvenue chez Nemesis ! 🖤\n"
-                "Un salle chill et convivial.\n"
+                "Une salle chill et conviviale.\n"
                 "Respect, bonne ambiance et zéro drama."
             )
-
             return
 
         # ---------------------------------------------
@@ -1983,11 +2047,9 @@ class Bot(BaseBot):
         # ---------------------------------------------
 
         if lower_command == "!event":
-
             await self.highrise.send_whisper(
                 user.id,
                 "Consulte les annonces de Nemesis "
                 "pour les informations de l'événement."
             )
-
             return
