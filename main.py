@@ -1681,11 +1681,11 @@ class Bot(BaseBot):
 
         # ---------------------------------------------
         # SUMMON : TELEPORTER UN MEMBRE VERS L'ADMIN
-        # Exemple : !summom @pseudo:
+        # Exemple : !summon @pseudo:
         # ---------------------------------------------
 
         summon_match = re.fullmatch(
-            r"!summom\s+@?([^\s:]+):?",
+            r"!summon\s+@?([^\s:]+):?",
             command,
             re.IGNORECASE
         )
@@ -2079,7 +2079,7 @@ class Bot(BaseBot):
                 "!freeze @pseudo : immobiliser un membre\n"
                 "!unfreeze @pseudo : libérer un membre\n"
                 "!punch @pseudo : faire un punch\n"
-                "!summom @pseudo: : téléporter un membre vers toi\n"
+                "!summon @pseudo: téléporter un membre vers toi\n"
                 "vip @pseudo : téléporter un membre au VIP\n"
                 "f1 @pseudo : téléporter un membre à la F1\n"
                 "bar @pseudo : téléporter un membre au bar\n"
