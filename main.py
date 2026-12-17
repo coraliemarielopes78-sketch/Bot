@@ -1113,10 +1113,10 @@ class Bot(BaseBot):
                 "lou.vrl":
                     "🔥 @lou.vrl : La folle de Nemesis dans la place, rien ne l'arrête",
                 
-                "sultans_of_swing";
+                "sultans_of_swing":
                     "😈 @sultans_of_swing: Le bourreau de N ",
             
-                "lleilow";
+                "lleilow":
                     "💅 @lLeilow: La barbie de Nemesis vient d'arrivée ",
             }
 
